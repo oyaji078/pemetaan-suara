@@ -1,0 +1,159 @@
+import { useEffect, useState } from "react"
+import type { Feature, FeatureCollection, Geometry } from "geojson"
+import { getState } from "./store.ts"
+
+export type Level = 1 | 2 | 3 | 4 | 5
+export type RegionProps = {
+  code: string // kode wilayah BPS (pcode), identitas utama
+  name: string
+  parent: string // kode wilayah induk
+  level: Level
+}
+export type RegionFeature = Feature<Geometry, RegionProps>
+export type Stat = { kk: number; votes: number; percent: number; count: number }
+export type Status = "prioritas" | "potensial" | "kuat"
+
+export const LEVEL_NAMES: Record<Level, string> = {
+  1: "Provinsi",
+  2: "Kabupaten/Kota",
+  3: "Kecamatan",
+  4: "Desa/Kelurahan",
+  5: "SLS (RT/RW/Dusun)",
+}
+
+export const levelLabel = (r: RegionProps) => LEVEL_NAMES[r.level]
+
+// ---------------------------------------------------------------------------
+// STATISTIK — DEMO / SIMULASI, bukan hasil resmi.
+// Satu-satunya sumber angka di aplikasi. Hanya tingkat desa/kelurahan yang
+// disimpan; tingkat di atasnya selalu dihitung dari sini (lihat statsFor),
+// sehingga tidak ada penjumlahan ganda induk + anak.
+// Kunci = kode BPS desa/kelurahan.
+// ---------------------------------------------------------------------------
+/** Agregat seluruh desa/kelurahan berdata di bawah `code` ("" = semua). Data berasal dari store.ts. */
+export function statsFor(code: string): Stat | null {
+  let kk = 0
+  let votes = 0
+  let count = 0
+  for (const [village, s] of Object.entries(getState().votes)) {
+    if (!village.startsWith(code)) continue
+    kk += s.kk
+    votes += s.votes
+    count++
+  }
+  return count ? { kk, votes, count, percent: Math.round((votes / kk) * 100) } : null
+}
+
+export const statusOf = (percent: number): Status =>
+  percent < 35 ? "prioritas" : percent < 50 ? "potensial" : "kuat"
+
+export const STATUS_LABEL: Record<Status, string> = {
+  prioritas: "Prioritas",
+  potensial: "Potensial",
+  kuat: "Kuat",
+}
+
+// Gradasi warna polygon berdasarkan persentase capaian. Batas 35 dan 50
+// sengaja sama dengan batas status di atas.
+export const BINS = [
+  { max: 25, color: "#b8433a", label: "< 25%" },
+  { max: 35, color: "#dd7f5c", label: "25–34%" },
+  { max: 50, color: "#e6b85c", label: "35–49%" },
+  { max: 60, color: "#86bf86", label: "50–59%" },
+  { max: Infinity, color: "#2f8f5f", label: "≥ 60%" },
+]
+export const colorFor = (percent: number) => BINS.find((b) => percent < b.max)!.color
+export const NEUTRAL_COLOR = "#9aa8a0"
+export const SELECTED_COLOR = "#1f5f8b"
+
+export const fmt = (n: number) => n.toLocaleString("id-ID")
+
+// ---------------------------------------------------------------------------
+// BATAS WILAYAH — GeoJSON statis di public/geo (lihat scripts/extract-ntb.mjs)
+// ---------------------------------------------------------------------------
+const GEO_VERSION = "3"
+// Cache terbatas: menjelajah ratusan desa (file SLS) tidak membuat memori terus naik.
+const CACHE_LIMIT = 40
+const cache = new Map<string, Promise<RegionFeature[] | null>>()
+
+function fetchGeo(file: string) {
+  let p = cache.get(file)
+  if (p) {
+    cache.delete(file) // pindahkan ke posisi "paling baru dipakai"
+  } else {
+    // ?v= : naikkan GEO_VERSION setiap data di public/geo diganti, agar cache lama tidak terpakai
+    p = fetch(`${import.meta.env.BASE_URL}geo/${file}?v=${GEO_VERSION}`)
+      // File yang tidak ada bisa dijawab 404 atau halaman HTML (SPA fallback);
+      // keduanya berarti "data batas belum tersedia".
+      .then((r) => (r.ok ? (r.json() as Promise<FeatureCollection>) : null))
+      .then((fc) => (fc?.features as RegionFeature[] | undefined) ?? null)
+      .catch(() => null)
+  }
+  cache.set(file, p)
+  if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!)
+  return p
+}
+
+// File berisi anak-anak wilayah `code` di tingkat `level`; dipecah per induk:
+// kabupaten → adm3/<kab>, kecamatan → adm4/<kec>, desa → adm5/<desa> (SLS BPS Wilkerstat).
+const childFile = (code: string, level: Level) =>
+  level === 1 ? "adm2.geojson" : level === 2 ? `adm3/${code}.geojson` : level === 3 ? `adm4/${code}.geojson` : `adm5/${code}.geojson`
+
+/** Anak wilayah langsung dari `parent` (null = tingkat provinsi). null = tidak ada anak (SLS adalah tingkat terkecil; desa tanpa data SLS juga null). */
+export async function loadChildren(parent: RegionFeature | null): Promise<RegionFeature[] | null> {
+  if (!parent) return fetchGeo("adm1.geojson")
+  const { code, level } = parent.properties
+  if (level === 5) return null
+  const kids = (await fetchGeo(childFile(code, level)))?.filter((f) => f.properties.parent === code)
+  return kids?.length ? kids : null
+}
+
+/** undefined = sedang memuat / dilewati, null = data batas belum tersedia. */
+export function useChildren(parent: RegionFeature | null | undefined) {
+  const key = parent === undefined ? "-" : (parent?.properties.code ?? "root")
+  const [state, setState] = useState<{ key: string; kids: RegionFeature[] | null }>()
+  useEffect(() => {
+    if (parent === undefined) return
+    let live = true
+    loadChildren(parent).then((kids) => live && setState({ key, kids }))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return state && state.key === key ? state.kids : undefined
+}
+
+/** Menyusun rantai wilayah dari daftar kode (provinsi → ... ). */
+export async function resolvePath(codes: string[]) {
+  // Semua file yang dibutuhkan bisa ditebak dari kodenya: unduh paralel, bukan berantai.
+  fetchGeo("adm1.geojson")
+  codes.forEach((code, i) => i < 4 && fetchGeo(childFile(code, (i + 1) as Level)))
+  const path: RegionFeature[] = []
+  for (const code of codes) {
+    const hit = (await loadChildren(path.at(-1) ?? null))?.find((f) => f.properties.code === code)
+    if (!hit) break
+    path.push(hit)
+  }
+  return path
+}
+
+// ---------------------------------------------------------------------------
+// DAFTAR DESA/KELURAHAN (tanpa geometri) untuk halaman admin: kecil dan cepat dimuat.
+// ---------------------------------------------------------------------------
+export type Desa = { code: string; name: string; kec: string; kecName: string; kab: string; kabName: string }
+let desaIndex: Promise<Desa[]> | undefined
+export const loadDesaIndex = () =>
+  (desaIndex ??= fetch(`${import.meta.env.BASE_URL}geo/desa-index.json?v=${GEO_VERSION}`).then((r) => {
+    if (!r.ok) throw new Error("Daftar desa tidak bisa dimuat.")
+    return r.json() as Promise<Desa[]>
+  }))
+
+/** undefined = sedang memuat, null = gagal dimuat. */
+export function useDesaIndex() {
+  const [list, setList] = useState<Desa[] | null>()
+  useEffect(() => {
+    loadDesaIndex().then(setList, () => setList(null))
+  }, [])
+  return list
+}

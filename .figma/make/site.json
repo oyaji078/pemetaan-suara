@@ -1,0 +1,10 @@
+{
+  "description": "Explore interactive maps of local sound patterns to understand how noise varies across an area through clear, easy-to-use visualizations.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

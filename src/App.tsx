@@ -1,0 +1,319 @@
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
+import type { LatLng } from "leaflet"
+import { Icon } from "./Icon"
+import {
+  LEVEL_NAMES,
+  STATUS_LABEL,
+  fmt,
+  levelLabel,
+  resolvePath,
+  statsFor,
+  statusOf,
+  useChildren,
+  type RegionFeature,
+  type Status,
+} from "./data"
+import { InteractiveMap, type MapPopup } from "./components/InteractiveMap"
+import { Breadcrumb, RegionSelector } from "./components/RegionSelector"
+import { RegionDetail } from "./components/RegionDetail"
+import { Statistics } from "./components/Statistics"
+import { currentUser, useStore } from "./store"
+
+// Halaman masuk/panel dimuat hanya saat dibuka, supaya pengunjung peta tidak mengunduhnya.
+const AdminApp = lazy(() => import("./admin/AdminApp"))
+
+// Wilayah yang dibuka saat aplikasi dimuat (kode BPS: provinsi → kab → kecamatan).
+const START_PATH = ["ID52", "ID5203", "ID5203070"] // NTB → Lombok Timur → Selong
+
+type Category = "semua" | Status
+const CATEGORIES: Category[] = ["semua", "prioritas", "potensial", "kuat"]
+const NO_REGIONS: RegionFeature[] = []
+
+function MapApp() {
+  const store = useStore()
+  const user = currentUser(store)
+  const rev = store.rev // berubah setiap data suara disimpan → statistik dihitung ulang
+  const [path, setPathState] = useState<RegionFeature[]>([])
+  const [popup, setPopup] = useState<MapPopup | null>(null)
+  const [category, setCategory] = useState<Category>("semua")
+  const [query, setQuery] = useState("")
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [view, setView] = useState<"Peta" | "Daftar">("Peta")
+  const [sortDesc, setSortDesc] = useState(true)
+  const [ready, setReady] = useState(false) // wilayah awal sudah dimuat
+
+  useEffect(() => {
+    resolvePath(START_PATH).then((start) => {
+      setPathState(start)
+      setReady(true)
+    })
+  }, [])
+
+  const setPath = useCallback((next: RegionFeature[]) => {
+    setPathState(next)
+    setPopup(null)
+  }, [])
+
+  // Memilih wilayah = menjadikannya ujung rantai; leluhurnya dipertahankan.
+  const select = useCallback((feature: RegionFeature, at?: LatLng) => {
+    setPathState((p) => [...p.filter((r) => r.properties.level < feature.properties.level), feature])
+    setPopup(at ? { feature, at } : null)
+  }, [])
+
+  const current = path.at(-1) ?? null
+  const kids = useChildren(current)
+  const siblings = useChildren(path.length ? (path.at(-2) ?? null) : undefined)
+  // Desa/kelurahan tidak punya anak: tetap tampil di antara saudaranya.
+  const shown = kids ?? siblings ?? NO_REGIONS
+  const container = kids ? current : (path.at(-2) ?? null)
+
+  const q = query.trim().toLowerCase()
+  const rows = useMemo(
+    () => shown.map((feature) => ({ feature, stat: statsFor(feature.properties.code) })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [shown, rev],
+  )
+  const visible = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          (category === "semua" || (r.stat && statusOf(r.stat.percent) === category)) &&
+          r.feature.properties.name.toLowerCase().includes(q),
+      ),
+    [rows, category, q],
+  )
+  const dimmed = useMemo(() => {
+    const keep = new Set(visible.map((r) => r.feature.properties.code))
+    return new Set(shown.map((f) => f.properties.code).filter((code) => !keep.has(code)))
+  }, [shown, visible])
+  const listed = useMemo(
+    () =>
+      [...visible].sort((a, b) => {
+        if (!a.stat || !b.stat) return a.stat ? -1 : b.stat ? 1 : 0 // tanpa data selalu di bawah
+        return sortDesc ? b.stat.percent - a.stat.percent : a.stat.percent - b.stat.percent
+      }),
+    [visible, sortDesc],
+  )
+
+  const countOf = (c: Category) =>
+    c === "semua" ? rows.length : rows.filter((r) => r.stat && statusOf(r.stat.percent) === c).length
+  const attention = rows.filter((r) => r.stat && r.stat.percent < 35)
+  const activeFilters = (category === "semua" ? 0 : 1) + (q ? 1 : 0)
+  const shownLevel = shown[0] ? LEVEL_NAMES[shown[0].properties.level].toLowerCase() : "wilayah"
+
+  return (
+    <div className="app-shell">
+      <div className="ambient ambient-one" />
+      <div className="ambient ambient-two" />
+
+      <header className="topbar glass">
+        <button className="mobile-menu" onClick={() => setPanelOpen(true)} aria-label="Buka panel wilayah">
+          <Icon name="menu" />
+        </button>
+        <a className="brand" href="#/">
+          <span className="brand-mark">
+            <Icon name="activity" size={22} />
+          </span>
+          <span>
+            suarapeta<span className="brand-dot">.</span>
+          </span>
+        </a>
+        <div className="topbar-location">
+          <Icon name="pin" size={17} />
+          <div>
+            <span>Wilayah aktif</span>
+            <strong>{path.length ? path.map((r) => r.properties.name).slice(-2).join(", ") : "Semua provinsi"}</strong>
+          </div>
+        </div>
+        <span className="demo-badge">
+          DEMO<span className="demo-long"> · data simulasi</span>
+        </span>
+        <a className="login-link" href={user ? "#/panel" : "#/masuk"}>
+          {user ? "Panel" : "Masuk"}
+        </a>
+      </header>
+
+      <main>
+        <section className="intro">
+          <Statistics region={current} />
+        </section>
+
+        <section className="workspace">
+          <aside className={`sidebar glass ${panelOpen ? "open" : ""}`}>
+            <div className="sidebar-head">
+              <div>
+                <span className="section-kicker">JELAJAHI PETA</span>
+                <h2>Peta capaian</h2>
+              </div>
+              <button className="close-mobile" onClick={() => setPanelOpen(false)} aria-label="Tutup panel">
+                <Icon name="x" />
+              </button>
+            </div>
+
+            <label className="search-box">
+              <Icon name="search" size={19} />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Cari ${shownLevel}…`}
+              />
+              {query && (
+                <button onClick={() => setQuery("")} aria-label="Hapus pencarian">
+                  <Icon name="x" size={15} />
+                </button>
+              )}
+            </label>
+            {q && (
+              <div className="search-results">
+                {visible.slice(0, 8).map(({ feature }) => (
+                  <button
+                    key={feature.properties.code}
+                    onClick={() => {
+                      select(feature)
+                      setPanelOpen(false)
+                    }}
+                  >
+                    <Icon name="pin" size={14} /> {feature.properties.name}
+                  </button>
+                ))}
+                {!visible.length && <p>Tidak ada {shownLevel} yang cocok.</p>}
+              </div>
+            )}
+
+            <RegionSelector path={path} onChange={setPath} />
+
+            <div className="filter-title">
+              <span>Status capaian</span>
+              <button onClick={() => setCategory("semua")}>Atur ulang</button>
+            </div>
+            <div className="category-list">
+              {CATEGORIES.map((item, index) => (
+                <button
+                  key={item}
+                  onClick={() => setCategory(item)}
+                  className={category === item ? "selected" : ""}
+                >
+                  <span className={`category-icon cat-${index}`}>
+                    <Icon name={index === 0 ? "map" : index === 1 ? "activity" : "layers"} size={17} />
+                  </span>
+                  <span>
+                    {item === "semua" ? "Semua wilayah" : STATUS_LABEL[item]}
+                    <small>
+                      {countOf(item)} {shownLevel}
+                    </small>
+                  </span>
+                  <i />
+                </button>
+              ))}
+            </div>
+
+            {attention.length > 0 && (
+              <div className="insight-card">
+                <span className="insight-icon">
+                  <Icon name="sparkles" size={18} />
+                </span>
+                <div>
+                  <strong>{attention.length} wilayah perlu perhatian</strong>
+                  <p>{attention.map((r) => r.feature.properties.name).join(", ")} berada di bawah 35%.</p>
+                  <button onClick={() => setCategory("prioritas")}>
+                    Tampilkan saja yang prioritas <Icon name="chevron" size={13} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </aside>
+
+          <div className="map-panel">
+            <div className="map-toolbar">
+              <div className="view-switch glass">
+                <button className={view === "Peta" ? "active" : ""} onClick={() => setView("Peta")}>
+                  <Icon name="map" size={17} /> Peta
+                </button>
+                <button className={view === "Daftar" ? "active" : ""} onClick={() => setView("Daftar")}>
+                  <Icon name="menu" size={17} /> Daftar
+                </button>
+              </div>
+              <button className="filter-button glass" onClick={() => setPanelOpen(true)}>
+                <Icon name="filter" size={17} /> Wilayah & filter
+                {activeFilters > 0 && <span>{activeFilters}</span>}
+              </button>
+              <Breadcrumb path={path} onChange={setPath} />
+            </div>
+
+            {view === "Peta" ? (
+              <InteractiveMap
+                features={shown}
+                container={container}
+                focus={!ready ? NO_REGIONS : current ? [current] : shown}
+                selectedCode={current?.properties.code ?? null}
+                dimmed={dimmed}
+                popup={popup}
+                onClosePopup={(closed) => setPopup((p) => (p === closed ? null : p))}
+                onSelect={select}
+              />
+            ) : (
+              <div className="list-view">
+                <div className="list-heading">
+                  <div>
+                    <span>DATA CAPAIAN · DEMO</span>
+                    <h2>
+                      {listed.length} {shownLevel} ditemukan
+                    </h2>
+                  </div>
+                  <button onClick={() => setSortDesc((v) => !v)}>
+                    <Icon name="filter" size={16} /> Capaian {sortDesc ? "tertinggi" : "terendah"} dulu
+                  </button>
+                </div>
+                {listed.map(({ feature, stat }) => (
+                  <button
+                    className="location-row"
+                    key={feature.properties.code}
+                    onClick={() => {
+                      select(feature)
+                      setView("Peta")
+                    }}
+                  >
+                    <span className={`row-level ${stat ? statusOf(stat.percent) : "kosong"}`}>
+                      <Icon name="map" />
+                    </span>
+                    <span className="row-copy">
+                      <strong>{feature.properties.name}</strong>
+                      <small>
+                        {levelLabel(feature.properties)} ·{" "}
+                        {stat ? `${fmt(stat.kk)} KK · ${fmt(stat.votes)} suara` : "Belum ada data"}
+                      </small>
+                    </span>
+                    {stat && (
+                      <span className="row-db">
+                        <strong>{stat.percent}</strong>
+                        <small>%</small>
+                      </span>
+                    )}
+                    <Icon name="chevron" size={17} />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <RegionDetail path={path} loading={!ready} onBack={() => setPath(path.slice(0, -1))} />
+          </div>
+        </section>
+      </main>
+
+      {panelOpen && <button className="backdrop" onClick={() => setPanelOpen(false)} aria-label="Tutup panel" />}
+    </div>
+  )
+}
+
+const subscribeHash = (cb: () => void) => (addEventListener("hashchange", cb), () => removeEventListener("hashchange", cb))
+
+export default function App() {
+  const hash = useSyncExternalStore(subscribeHash, () => location.hash)
+  if (hash === "#/masuk" || hash.startsWith("#/panel"))
+    return (
+      <Suspense fallback={<p className="ad-muted ad-loading">Memuat…</p>}>
+        <AdminApp hash={hash} />
+      </Suspense>
+    )
+  return <MapApp />
+}
