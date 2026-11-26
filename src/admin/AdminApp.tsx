@@ -1,77 +1,184 @@
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import "./admin.css"
 import { Icon, type IconName } from "../Icon"
-import { ROLE_LABEL, currentUser, logout, useStore, type Role } from "../store"
-import Login from "./Login"
+import { ROLE_LABEL, can, currentUser, logout, useStore, type Role, type User } from "../store"
+import Akun from "./Akun"
+import Ekspor from "./Ekspor"
+import AkunSaya from "./AkunSaya"
+import Bantuan from "./Bantuan"
+import GantiSandi from "./GantiSandi"
 import Home from "./Home"
-import Users from "./Users"
-import Votes from "./Votes"
+import Kunjungan from "./Kunjungan"
+import Log from "./Log"
+import Login from "./Login"
+import Penerima from "./Penerima"
+import Pengaturan from "./Pengaturan"
 import { goto } from "./shared"
 
-type Page = "home" | "users" | "votes"
-// Maksimal tiga menu per peran. Koordinator hanya punya satu halaman, jadi tanpa menu.
-const MENU: Record<Role, { hash: string; label: string; icon: IconName; page: Page }[]> = {
-  superadmin: [
-    { hash: "#/panel", label: "Beranda", icon: "home", page: "home" },
-    { hash: "#/panel/pengguna", label: "Pengguna", icon: "users", page: "users" },
-    { hash: "#/panel/data", label: "Data Suara", icon: "edit", page: "votes" },
-  ],
-  admin: [
-    { hash: "#/panel", label: "Beranda", icon: "home", page: "home" },
-    { hash: "#/panel/pengguna", label: "Koordinator", icon: "users", page: "users" },
-    { hash: "#/panel/data", label: "Data Suara", icon: "edit", page: "votes" },
-  ],
-  koordinator: [{ hash: "#/panel", label: "Desa Saya", icon: "edit", page: "votes" }],
+type Page = "home" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "penerima" | "kunjungan" | "saya"
+type Item = { hash: string; label: string; short?: string; icon: IconName; page: Page; group: string }
+const BERANDA: Item = { hash: "#/panel", label: "Beranda", icon: "home", page: "home", group: "Ringkasan" }
+const PENERIMA: Item = { hash: "#/panel/penerima", label: "Penerima beasiswa", short: "Beasiswa", icon: "graduation", page: "penerima", group: "Data" }
+const ORANG: Item = { hash: "#/panel/orang", label: "Pendukung", icon: "users", page: "orang", group: "Data" }
+const KUNJUNGAN: Item = { hash: "#/panel/kunjungan", label: "Kunjungan", icon: "calendar", page: "kunjungan", group: "Data" }
+const EKSPOR: Item = { hash: "#/panel/ekspor", label: "Ekspor data", icon: "upload", page: "ekspor", group: "Data" }
+const AKUN: Item = { hash: "#/panel/akun", label: "Akun & peran", icon: "settings", page: "akun", group: "Administrasi" }
+const LOG: Item = { hash: "#/panel/log", label: "Log aktivitas", icon: "history", page: "log", group: "Administrasi" }
+const PENGATURAN: Item = { hash: "#/panel/pengaturan", label: "Master data", icon: "layers", page: "pengaturan", group: "Administrasi" }
+const BANTUAN: Item = { hash: "#/panel/bantuan", label: "Bantuan", icon: "doc", page: "bantuan", group: "Akun saya" }
+const SAYA: Item = { hash: "#/panel/saya", label: "Akun saya", icon: "edit", page: "saya", group: "Akun saya" }
+
+// Empat item pertama jadi tab bawah di ponsel; sisanya masuk "Menu lain". "Akun saya" ada untuk semua peran.
+const MENU: Record<Role, Item[]> = {
+  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, LOG, PENGATURAN, SAYA, BANTUAN],
+  admin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, LOG, SAYA, BANTUAN],
+  koor_kec: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, SAYA, BANTUAN],
+  koor_desa: [{ ...BERANDA, label: "Desa saya" }, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, SAYA, BANTUAN],
+  pengamat: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, SAYA, BANTUAN],
+}
+const TAB = 4 // jumlah tab bawah sebelum "Menu lain" (hanya ponsel/tablet; layar lebar memakai sidebar)
+const IDLE_MS = 30 * 60_000
+const WARN_MS = 60_000
+
+/** Keluar otomatis setelah 30 menit tanpa aktivitas, dengan peringatan 1 menit sebelumnya. Mengembalikan detik tersisa saat peringatan. */
+function useIdleLogout(aktif: boolean) {
+  const [sisa, setSisa] = useState<number | null>(null)
+  useEffect(() => {
+    if (!aktif) return
+    let last = Date.now()
+    const tandai = () => {
+      if (Date.now() - last < IDLE_MS - WARN_MS) last = Date.now() // setelah peringatan tampil, hanya tombol "Tetap masuk" yang memperpanjang
+    }
+    const events = ["pointerdown", "keydown", "scroll"] as const
+    events.forEach((e) => window.addEventListener(e, tandai, { passive: true }))
+    const t = setInterval(async () => {
+      const idle = Date.now() - last
+      if (idle >= IDLE_MS) {
+        await logout()
+        goto("#/masuk")
+      } else setSisa(idle >= IDLE_MS - WARN_MS ? Math.ceil((IDLE_MS - idle) / 1000) : null)
+    }, 1000)
+    const lanjut = () => ((last = Date.now()), setSisa(null))
+    window.addEventListener("suarapeta:lanjut", lanjut)
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, tandai))
+      window.removeEventListener("suarapeta:lanjut", lanjut)
+      clearInterval(t)
+    }
+  }, [aktif])
+  return sisa
 }
 
 export default function AdminApp({ hash }: { hash: string }) {
-  const user = currentUser(useStore())
+  const store = useStore()
+  const user = currentUser(store)
+  const [lainnya, setLainnya] = useState(false)
+  const sisa = useIdleLogout(!!user)
 
   useEffect(() => {
+    if (!store.ready) return // tunggu server menjawab siapa yang sedang masuk
     if (!user && hash !== "#/masuk") goto("#/masuk")
     if (user && hash === "#/masuk") goto("#/panel")
-  }, [user, hash])
+  }, [store.ready, user, hash])
+  useEffect(() => setLainnya(false), [hash])
 
+  if (!store.ready) return <p className="ad-muted" style={{ padding: 24 }}>Memuat…</p>
   if (!user) return <Login />
 
-  const menu = MENU[user.role]
-  const current = menu.find((m) => m.hash === hash) ?? menu[0] // alamat yang tidak dikenal/tidak boleh → halaman awal
-  const view =
-    current.page === "home" ? <Home user={user} /> : current.page === "users" ? <Users user={user} /> : <Votes user={user} />
+  // Sandi sementara dari atasan: wajib diganti sebelum apa pun.
+  if (user.must_change)
+    return (
+      <main className="ad-login">
+        <div className="ad-card glass">
+          <h1>Ganti kata sandi</h1>
+          <p className="ad-info">Halo {user.nama}. Kata sandi Anda masih sementara. Buat kata sandi baru yang hanya Anda yang tahu, lalu Anda bisa memakai aplikasi.</p>
+          <GantiSandi username={user.username} forced />
+          <button className="ad-linkbtn" onClick={async () => (await logout(), goto("#/masuk"))}>Keluar</button>
+        </div>
+      </main>
+    )
+
+  const menu = MENU[user.role].filter((m) => m.page !== "akun" || can(user, "akun.kelola")).filter((m) => m.page !== "pengaturan" || can(user, "pengaturan")).filter((m) => m.page !== "ekspor" || can(user, "ekspor.langsung") || can(user, "ekspor.ajukan") || can(user, "ekspor.setujui")).filter((m) => m.page !== "log" || can(user, "log.lihat") || user.role === "superadmin")
+  const current = menu.find((m) => hash === m.hash || (m.hash !== "#/panel" && hash.startsWith(m.hash + "/"))) ?? menu[0] // alamat yang tidak dikenal/tidak boleh → halaman awal
+  const view = (page: Page, u: User) =>
+    page === "home" ? <Home user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
+  const tabs = menu.length > TAB + 1 ? menu.slice(0, TAB) : menu
+  const sisaMenu = menu.slice(tabs.length)
+  const lainAktif = sisaMenu.includes(current)
+  const keluar = async () => (await logout(), goto("#/masuk"))
+  const grup = [...new Set(menu.map((m) => m.group))]
 
   return (
-    <div className="ad-shell">
-      <header className="ad-top glass">
-        <a className="ad-brand" href="#/panel" aria-label="Panel suarapeta">
-          suarapeta<span>.</span>
-        </a>
-        <span className={`ad-role ad-role-${user.role}`}>{ROLE_LABEL[user.role]}</span>
-        <span className="ad-name">{user.nama}</span>
-        <a className="ad-link" href="#/">
-          <Icon name="map" size={16} /> <span className="ad-long">Lihat&nbsp;</span>peta
-        </a>
-        <button
-          className="ad-link"
-          onClick={() => {
-            logout()
-            goto("#/masuk")
-          }}
-        >
-          <Icon name="logout" size={16} /> Keluar
-        </button>
-      </header>
-
-      {menu.length > 1 && (
-        <nav className="ad-nav glass" aria-label="Menu">
-          {menu.map((m) => (
-            <a key={m.hash} href={m.hash} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
-              <Icon name={m.icon} size={20} /> {m.label}
-            </a>
+    <div className="ad-app">
+      {/* Layar lebar: sidebar dengan seluruh menu, dikelompokkan. */}
+      <aside className="ad-side" aria-label="Navigasi utama">
+        <a className="ad-brand" href="#/panel" aria-label="Beranda panel suarapeta">suarapeta<span>.</span></a>
+        <nav className="ad-side-nav" aria-label="Menu">
+          {grup.map((g) => (
+            <div key={g} style={{ display: "contents" }}>
+              <span className="ad-sep">{g}</span>
+              {menu.filter((m) => m.group === g).map((m) => (
+                <a key={m.hash} href={m.hash} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
+                  <Icon name={m.icon} size={18} /> {m.label}
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
-      )}
+        <div className="ad-side-user">
+          <strong>{user.nama}</strong>
+          <span className={`ad-role ad-role-${user.role}`}>{ROLE_LABEL[user.role]}</span>
+          <div className="ad-sidebtns">
+            <a href="#/"><Icon name="map" size={16} /> Peta</a>
+            <button onClick={keluar}><Icon name="logout" size={16} /> Keluar</button>
+          </div>
+        </div>
+      </aside>
 
-      <main className="ad-main">{view}</main>
+      {/* Ponsel/tablet: bilah atas + tab bawah; menu lainnya muncul sebagai kisi ikon bertulisan. */}
+      <header className="ad-top">
+        <a className="ad-brand" href="#/panel" aria-label="Beranda panel suarapeta">suarapeta<span>.</span></a>
+        <span className={`ad-role ad-role-${user.role}`}>{ROLE_LABEL[user.role]}</span>
+        <span className="ad-grow" />
+        <a className="ad-iconbtn" href="#/" aria-label="Lihat peta"><Icon name="map" size={18} /></a>
+        <button className="ad-iconbtn" aria-label="Keluar" onClick={keluar}><Icon name="logout" size={18} /></button>
+      </header>
+      {lainnya && <button className="ad-scrim" aria-label="Tutup menu" onClick={() => setLainnya(false)} />}
+      {lainnya && (
+        <div className="ad-sheet" role="menu" aria-label="Menu lainnya">
+          {sisaMenu.map((m) => (
+            <a key={m.hash} role="menuitem" href={m.hash} className={m === current ? "on" : ""}>
+              <Icon name={m.icon} size={22} /> {m.label}
+            </a>
+          ))}
+        </div>
+      )}
+      <nav className="ad-tabbar" aria-label="Menu">
+        {tabs.map((m) => (
+          <a key={m.hash} href={m.hash} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
+            <Icon name={m.icon} size={20} /> {m.short ?? m.label}
+          </a>
+        ))}
+        {sisaMenu.length > 0 && (
+          <button type="button" className={lainAktif || lainnya ? "on" : ""} onClick={() => setLainnya(!lainnya)} aria-expanded={lainnya} aria-haspopup="menu">
+            <Icon name="menu" size={20} /> Menu lain
+          </button>
+        )}
+      </nav>
+
+      <div className="ad-content">
+        <main className="ad-main">{view(current.page, user)}</main>
+      </div>
+
+      {sisa !== null && (
+        <div className="ad-idle" role="alertdialog" aria-labelledby="idle-t">
+          <div className="ad-card glass">
+            <h2 id="idle-t">Masih di sana?</h2>
+            <p>Anda akan keluar otomatis dalam {sisa} detik karena lama tidak aktif.</p>
+            <button className="ad-primary" autoFocus onClick={() => window.dispatchEvent(new Event("suarapeta:lanjut"))}>Tetap masuk</button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

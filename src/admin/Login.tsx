@@ -3,22 +3,22 @@ import { login } from "../store"
 import { Icon } from "../Icon"
 import { goto } from "./shared"
 
-const DEMO = [
-  { label: "Superadmin", username: "superadmin", password: "super123" },
-  { label: "Admin", username: "admin", password: "admin123" },
-  { label: "Koordinator", username: "koordinator", password: "koor123" },
-]
-
 export default function Login() {
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
-  const [error, setError] = useState<string | null>(null)
+  const [show, setShow] = useState(false)
+  const [error, setError] = useState<{ pesan: string; kode?: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [lupa, setLupa] = useState(false)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const message = login(username, password)
-    setError(message)
-    if (!message) goto("#/panel")
+    setBusy(true)
+    setError(null)
+    const r = await login(username, password)
+    setBusy(false)
+    if (r.error) return setError({ pesan: r.error, kode: r.kode })
+    goto("#/panel") // bila sandi masih sementara, panel langsung meminta ganti sandi
   }
 
   return (
@@ -28,43 +28,38 @@ export default function Login() {
           <Icon name="chevron" size={16} /> Kembali ke peta
         </a>
         <h1>Masuk</h1>
-        <p className="ad-muted">Untuk superadmin, admin, dan koordinator wilayah.</p>
+        <p className="ad-muted">Untuk superadmin, admin, koordinator, dan pengamat.</p>
 
         <label>
           Nama pengguna
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" required />
+          <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} required />
         </label>
         <label>
           Kata sandi
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          <span className="ad-pass">
+            <input type={show ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <button type="button" className="ad-passtoggle" onClick={() => setShow(!show)} aria-pressed={show} aria-label={show ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}>
+              {show ? "Sembunyikan" : "Tampilkan"}
+            </button>
+          </span>
         </label>
-        {error && <p className="ad-error" role="alert">{error}</p>}
-        <button className="ad-primary" type="submit">
-          Masuk
+        {error && (
+          <p className={error.kode === "terkunci" ? "ad-warn" : "ad-error"} role="alert">
+            {error.pesan}
+          </p>
+        )}
+        <button className="ad-primary" type="submit" disabled={busy}>
+          {busy ? "Memeriksa…" : "Masuk"}
         </button>
 
-        <div className="ad-demo">
-          <strong>Akun contoh (prototipe)</strong>
-          <p className="ad-muted">Ketuk salah satu untuk mengisi otomatis, lalu tekan Masuk.</p>
-          <div>
-            {DEMO.map((d) => (
-              <button
-                type="button"
-                key={d.username}
-                onClick={() => {
-                  setUsername(d.username)
-                  setPassword(d.password)
-                  setError(null)
-                }}
-              >
-                {d.label}
-              </button>
-            ))}
-          </div>
-          <p className="ad-warn">
-            Prototipe: data dan kata sandi hanya disimpan di browser ini dan belum aman untuk data nyata.
+        <button type="button" className="ad-linkbtn ad-forgot" onClick={() => setLupa(!lupa)} aria-expanded={lupa}>
+          Lupa kata sandi?
+        </button>
+        {lupa && (
+          <p className="ad-muted">
+            Kata sandi tidak bisa dilihat ataupun dikirim lewat email. Hubungi atasan Anda (koordinator kecamatan, admin kabupaten, atau superadmin): mereka bisa membuatkan kata sandi sementara baru, yang wajib Anda ganti saat masuk.
           </p>
-        </div>
+        )}
       </form>
     </main>
   )

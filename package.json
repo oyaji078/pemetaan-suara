@@ -8,13 +8,21 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "server": "node server/index.ts",
+    "server:dev": "node --env-file=server/dev.env server/index.ts",
+    "check": "node shared/nik.check.ts && node shared/penerima.check.ts && node shared/ktp.check.ts && node shared/impor.check.ts && node shared/perm.check.ts && node shared/username.check.ts && node shared/geo.check.ts && node scripts/check-geo.mjs --strict && node shared/penduduk.check.ts && node src/data.check.ts && node src/xlsxio.check.ts && node server/app.check.ts"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.22",
     "leaflet": "^1.9.4",
+    "mysql2": "^3.24.6",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-leaflet": "^5.0.0"
+    "react-leaflet": "^5.0.0",
+    "tesseract.js": "^7.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

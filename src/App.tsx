@@ -3,18 +3,20 @@ import type { LatLng } from "leaflet"
 import { Icon } from "./Icon"
 import {
   LEVEL_NAMES,
-  STATUS_LABEL,
+  STATUS_LABEL, 
   fmt,
   levelLabel,
   resolvePath,
   statsFor,
   statusOf,
   useChildren,
+  useDesaIndex,
   type RegionFeature,
   type Status,
 } from "./data"
 import { InteractiveMap, type MapPopup } from "./components/InteractiveMap"
 import { Breadcrumb, RegionSelector } from "./components/RegionSelector"
+import { TimelinePanel, VisitLayer, useRingkas, useTimeline } from "./components/Linimasa"
 import { RegionDetail } from "./components/RegionDetail"
 import { Statistics } from "./components/Statistics"
 import { currentUser, useStore } from "./store"
@@ -32,13 +34,21 @@ const NO_REGIONS: RegionFeature[] = []
 function MapApp() {
   const store = useStore()
   const user = currentUser(store)
-  const rev = store.rev // berubah setiap data suara disimpan → statistik dihitung ulang
+  const rev = store.rev // berubah setiap hitungan dari server berubah → statistik dihitung ulang
   const [path, setPathState] = useState<RegionFeature[]>([])
   const [popup, setPopup] = useState<MapPopup | null>(null)
   const [category, setCategory] = useState<Category>("semua")
   const [query, setQuery] = useState("")
   const [panelOpen, setPanelOpen] = useState(false)
-  const [view, setView] = useState<"Peta" | "Daftar">("Peta")
+  // #/linimasa membuka peta langsung di tab Linimasa (tautan dari halaman Kunjungan); hanya untuk yang sudah masuk.
+  const [view, setView] = useState<"Peta" | "Daftar" | "Linimasa">(() => (location.hash === "#/linimasa" ? "Linimasa" : "Peta"))
+  const ringkas = useRingkas(!!user)
+  const timeline = useTimeline(!!user && view === "Linimasa")
+  const desaIndex = useDesaIndex()
+  const places = useMemo(() => new Map((desaIndex ?? []).map((d) => [d.code, d])), [desaIndex])
+  useEffect(() => {
+    if (view === "Linimasa" && store.ready && !user) setView("Peta")
+  }, [view, store.ready, user])
   const [sortDesc, setSortDesc] = useState(true)
   const [ready, setReady] = useState(false) // wilayah awal sudah dimuat
 
@@ -125,9 +135,6 @@ function MapApp() {
             <strong>{path.length ? path.map((r) => r.properties.name).slice(-2).join(", ") : "Semua provinsi"}</strong>
           </div>
         </div>
-        <span className="demo-badge">
-          DEMO<span className="demo-long"> · data simulasi</span>
-        </span>
         <a className="login-link" href={user ? "#/panel" : "#/masuk"}>
           {user ? "Panel" : "Masuk"}
         </a>
@@ -143,7 +150,7 @@ function MapApp() {
             <div className="sidebar-head">
               <div>
                 <span className="section-kicker">JELAJAHI PETA</span>
-                <h2>Peta capaian</h2>
+                <h2>Peta pendukung</h2>
               </div>
               <button className="close-mobile" onClick={() => setPanelOpen(false)} aria-label="Tutup panel">
                 <Icon name="x" />
@@ -183,7 +190,7 @@ function MapApp() {
             <RegionSelector path={path} onChange={setPath} />
 
             <div className="filter-title">
-              <span>Status capaian</span>
+              <span>Sebaran dibanding wilayah terbanyak</span>
               <button onClick={() => setCategory("semua")}>Atur ulang</button>
             </div>
             <div className="category-list">
@@ -213,8 +220,8 @@ function MapApp() {
                   <Icon name="sparkles" size={18} />
                 </span>
                 <div>
-                  <strong>{attention.length} wilayah perlu perhatian</strong>
-                  <p>{attention.map((r) => r.feature.properties.name).join(", ")} berada di bawah 35%.</p>
+                  <strong>{attention.length} wilayah masih sedikit</strong>
+                  <p>{attention.map((r) => r.feature.properties.name).join(", ")} jumlahnya di bawah 35% dari wilayah terbanyak.</p>
                   <button onClick={() => setCategory("prioritas")}>
                     Tampilkan saja yang prioritas <Icon name="chevron" size={13} />
                   </button>
@@ -223,7 +230,7 @@ function MapApp() {
             )}
           </aside>
 
-          <div className="map-panel">
+          <div className={`map-panel ${view === "Linimasa" ? "is-timeline" : ""}`}>
             <div className="map-toolbar">
               <div className="view-switch glass">
                 <button className={view === "Peta" ? "active" : ""} onClick={() => setView("Peta")}>
@@ -232,6 +239,11 @@ function MapApp() {
                 <button className={view === "Daftar" ? "active" : ""} onClick={() => setView("Daftar")}>
                   <Icon name="menu" size={17} /> Daftar
                 </button>
+                {user && (
+                  <button className={view === "Linimasa" ? "active" : ""} onClick={() => setView("Linimasa")}>
+                    <Icon name="route" size={17} /> Linimasa
+                  </button>
+                )}
               </div>
               <button className="filter-button glass" onClick={() => setPanelOpen(true)}>
                 <Icon name="filter" size={17} /> Wilayah & filter
@@ -240,7 +252,7 @@ function MapApp() {
               <Breadcrumb path={path} onChange={setPath} />
             </div>
 
-            {view === "Peta" ? (
+            {view !== "Daftar" ? (
               <InteractiveMap
                 features={shown}
                 container={container}
@@ -250,18 +262,20 @@ function MapApp() {
                 popup={popup}
                 onClosePopup={(closed) => setPopup((p) => (p === closed ? null : p))}
                 onSelect={select}
+                ringkas={ringkas}
+                overlays={view === "Linimasa" ? <VisitLayer tl={timeline} /> : null}
               />
             ) : (
               <div className="list-view">
                 <div className="list-heading">
                   <div>
-                    <span>DATA CAPAIAN · DEMO</span>
+                    <span>SEBARAN PENDUKUNG</span>
                     <h2>
                       {listed.length} {shownLevel} ditemukan
                     </h2>
                   </div>
                   <button onClick={() => setSortDesc((v) => !v)}>
-                    <Icon name="filter" size={16} /> Capaian {sortDesc ? "tertinggi" : "terendah"} dulu
+                    <Icon name="filter" size={16} /> {sortDesc ? "Terbanyak" : "Tersedikit"} dulu
                   </button>
                 </div>
                 {listed.map(({ feature, stat }) => (
@@ -280,13 +294,13 @@ function MapApp() {
                       <strong>{feature.properties.name}</strong>
                       <small>
                         {levelLabel(feature.properties)} ·{" "}
-                        {stat ? `${fmt(stat.kk)} KK · ${fmt(stat.votes)} suara` : "Belum ada data"}
+                        {stat ? `${fmt(stat.total)} pendukung` : user ? "Belum ada data" : "Masuk untuk melihat sebaran"}
                       </small>
                     </span>
                     {stat && (
                       <span className="row-db">
-                        <strong>{stat.percent}</strong>
-                        <small>%</small>
+                        <strong>{fmt(stat.total)}</strong>
+                        <small>pendukung</small>
                       </span>
                     )}
                     <Icon name="chevron" size={17} />
@@ -295,7 +309,8 @@ function MapApp() {
               </div>
             )}
 
-            <RegionDetail path={path} loading={!ready} onBack={() => setPath(path.slice(0, -1))} />
+            {view === "Linimasa" && <TimelinePanel tl={timeline} places={places} />}
+            <RegionDetail path={path} loading={!ready} ringkas={ringkas} onBack={() => setPath(path.slice(0, -1))} />
           </div>
         </section>
       </main>

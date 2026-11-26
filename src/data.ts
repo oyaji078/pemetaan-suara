@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import type { Feature, FeatureCollection, Geometry } from "geojson"
 import { getState } from "./store.ts"
 
-export type Level = 1 | 2 | 3 | 4 | 5
+export type Level = 1 | 2 | 3 | 4 | 5 
 export type RegionProps = {
   code: string // kode wilayah BPS (pcode), identitas utama
   name: string
@@ -10,7 +10,8 @@ export type RegionProps = {
   level: Level
 }
 export type RegionFeature = Feature<Geometry, RegionProps>
-export type Stat = { kk: number; votes: number; percent: number; count: number }
+/** Hitungan orang di satu wilayah. `percent` = total dibanding wilayah setingkat terbanyak di bawah induk yang sama (0–100), untuk warna peta. */
+export type Stat = { total: number; percent: number; count: number }
 export type Status = "prioritas" | "potensial" | "kuat"
 
 export const LEVEL_NAMES: Record<Level, string> = {
@@ -24,24 +25,42 @@ export const LEVEL_NAMES: Record<Level, string> = {
 export const levelLabel = (r: RegionProps) => LEVEL_NAMES[r.level]
 
 // ---------------------------------------------------------------------------
-// STATISTIK — DEMO / SIMULASI, bukan hasil resmi.
-// Satu-satunya sumber angka di aplikasi. Hanya tingkat desa/kelurahan yang
-// disimpan; tingkat di atasnya selalu dihitung dari sini (lihat statsFor),
-// sehingga tidak ada penjumlahan ganda induk + anak.
-// Kunci = kode BPS desa/kelurahan.
+// STATISTIK dari register pendukung (server menghitung per desa; lihat store.ts `orang`).
+// Hanya tingkat desa/kelurahan yang disimpan; tingkat di atasnya selalu dihitung dari sini (tanpa penjumlahan ganda).
+// Kunci = kode BPS desa/kelurahan. Hanya data yang sudah masuk dan dalam wilayah pengguna yang tampil.
 // ---------------------------------------------------------------------------
-/** Agregat seluruh desa/kelurahan berdata di bawah `code` ("" = semua). Data berasal dari store.ts. */
+const PARENT_LEN: Record<number, number> = { 6: 4, 9: 6, 12: 9 } // panjang kode induk menurut panjang kode wilayah
+
+let maxCache = { rev: -1, byKey: new Map<string, number>() }
+/** Total terbesar di antara wilayah setingkat (kode sama panjang) di bawah induk yang sama. */
+function topSibling(code: string): number {
+  const { orang, rev } = getState()
+  if (maxCache.rev !== rev) maxCache = { rev, byKey: new Map() }
+  const parent = PARENT_LEN[code.length] === undefined ? "" : code.slice(0, PARENT_LEN[code.length])
+  const key = `${code.length}|${parent}`
+  let top = maxCache.byKey.get(key)
+  if (top === undefined) {
+    const sums = new Map<string, number>()
+    for (const [village, o] of Object.entries(orang))
+      if (village.startsWith(parent)) sums.set(village.slice(0, code.length), (sums.get(village.slice(0, code.length)) ?? 0) + o)
+    top = Math.max(0, ...sums.values())
+    maxCache.byKey.set(key, top)
+  }
+  return top
+}
+
+/** Agregat seluruh desa/kelurahan berdata di bawah `code` ("" = semua). */
 export function statsFor(code: string): Stat | null {
-  let kk = 0
-  let votes = 0
+  let total = 0
   let count = 0
-  for (const [village, s] of Object.entries(getState().votes)) {
+  for (const [village, o] of Object.entries(getState().orang)) {
     if (!village.startsWith(code)) continue
-    kk += s.kk
-    votes += s.votes
+    total += o
     count++
   }
-  return count ? { kk, votes, count, percent: Math.round((votes / kk) * 100) } : null
+  if (!total) return null
+  const top = topSibling(code)
+  return { total, count, percent: top ? Math.max(1, Math.round((total * 100) / top)) : 100 }
 }
 
 export const statusOf = (percent: number): Status =>
@@ -71,7 +90,7 @@ export const fmt = (n: number) => n.toLocaleString("id-ID")
 // ---------------------------------------------------------------------------
 // BATAS WILAYAH — GeoJSON statis di public/geo (lihat scripts/extract-ntb.mjs)
 // ---------------------------------------------------------------------------
-const GEO_VERSION = "3"
+const GEO_VERSION = "4"
 // Cache terbatas: menjelajah ratusan desa (file SLS) tidak membuat memori terus naik.
 const CACHE_LIMIT = 40
 const cache = new Map<string, Promise<RegionFeature[] | null>>()

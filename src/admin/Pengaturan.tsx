@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { api } from "../api"
+import { fmt, loadDesaIndex } from "../data"
+
+type Program = { id: string; nama: string; tahun: number | null; nominal: number | null; kuota: number | null; aktif: boolean }
+const kosong = { nama: "", tahun: "", nominal: "", kuota: "" }
+
+type GeoStatus = { dibuat: string; jumlah: { adm3: number; adm4: number; adm5: number; total: number }; tanpaSls: { kab: string; n: number }[]; totalDesa: number }
+function useGeoStatus() {
+  const [st, setSt] = useState<GeoStatus | null>(null)
+  useEffect(() => {
+    Promise.all([fetch("/geo/MANIFEST.json").then((r) => r.json()), loadDesaIndex()]).then(([m, idx]) => {
+      const ada = new Set(Object.keys(m.files as Record<string, unknown>).filter((k) => k.startsWith("adm5/")).map((k) => k.slice(5, -8)))
+      const per = new Map<string, number>()
+      for (const d of idx) if (!ada.has(d.code)) per.set(d.kabName, (per.get(d.kabName) ?? 0) + 1)
+      setSt({ dibuat: m.dibuat, jumlah: m.jumlah, totalDesa: idx.length, tanpaSls: [...per.entries()].map(([kab, n]) => ({ kab, n })).sort((a, b) => b.n - a.n) })
+    }).catch(() => setSt(null))
+  }, [])
+  return st
+}
+
+/** Pengaturan global (Superadmin). Sekarang: master program beasiswa, yang dipakai sebagai pilihan di form penerima (tahun dan nominal terisi otomatis). */
+export default function Pengaturan() {
+  const geo = useGeoStatus()
+  const [rows, setRows] = useState<Program[] | null>(null)
+  const [edit, setEdit] = useState<string | "baru" | null>(null)
+  const [f, setF] = useState(kosong)
+  const [error, setError] = useState<string | null>(null)
+  const muat = useCallback(() => api<{ rows: Program[] }>("GET", "/api/program").then(({ data }) => setRows(data.rows ?? [])), [])
+  useEffect(() => void muat(), [muat])
+
+  const buka = (p?: Program) => {
+    setError(null)
+    setF(p ? { nama: p.nama, tahun: p.tahun?.toString() ?? "", nominal: p.nominal?.toString() ?? "", kuota: p.kuota?.toString() ?? "" } : kosong)
+    setEdit(p?.id ?? "baru")
+  }
+  const simpan = async (e: FormEvent, aktif = true) => {
+    e.preventDefault()
+    const body = { nama: f.nama, tahun: f.tahun, nominal: f.nominal, kuota: f.kuota, aktif }
+    const { data } = edit === "baru" ? await api("POST", "/api/program", body) : await api("PUT", `/api/program/${edit}`, body)
+    if (data.error) return setError(data.error)
+    setEdit(null)
+    muat()
+  }
+  const ubahAktif = async (p: Program) => {
+    await api("PUT", `/api/program/${p.id}`, { nama: p.nama, tahun: p.tahun, nominal: p.nominal, kuota: p.kuota, aktif: !p.aktif })
+    muat()
+  }
+
+  return (
+    <>
+      <div className="ad-head">
+        <h1 className="ad-title">Pengaturan</h1>
+        <button className="ad-primary" onClick={() => buka()}>Tambah program</button>
+      </div>
+      <p className="ad-muted">Master program beasiswa. Program yang nonaktif tidak muncul sebagai pilihan baru, tetapi data lama tetap utuh.</p>
+
+      {edit && (
+        <form className="ad-card glass ad-form" onSubmit={simpan}>
+          <h2>{edit === "baru" ? "Program baru" : "Ubah program"}</h2>
+          <label>Nama program<input value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} /></label>
+          <div className="ad-grid2">
+            <label>Tahun<input value={f.tahun} inputMode="numeric" onChange={(e) => setF({ ...f, tahun: e.target.value })} /></label>
+            <label>Kuota<input value={f.kuota} inputMode="numeric" onChange={(e) => setF({ ...f, kuota: e.target.value })} /></label>
+          </div>
+          <label>Nominal per periode (Rp)<input value={f.nominal} inputMode="numeric" onChange={(e) => setF({ ...f, nominal: e.target.value })} /></label>
+          {error && <p className="ad-error" role="alert">{error}</p>}
+          <div className="ad-actions">
+            <button className="ad-primary" type="submit">Simpan</button>
+            <button className="ad-secondary" type="button" onClick={() => setEdit(null)}>Batal</button>
+          </div>
+        </form>
+      )}
+
+      <section className="ad-card">
+        <h2>Data peta</h2>
+        {!geo ? <p className="ad-muted">Memuat status…</p> : (
+          <>
+            <p className="ad-muted">Batas wilayah dijaga dengan daftar sidik jari berkas (MANIFEST): berkas hilang atau berubah diam-diam akan membuat pemeriksaan gagal. Dibuat {geo.dibuat}.</p>
+            <div className="ad-kpis">
+              <div className="ad-kpi"><span>Kecamatan</span><b>{fmt(geo.jumlah.adm3)}</b><small>berkas kabupaten/kota</small></div>
+              <div className="ad-kpi"><span>Desa/kelurahan</span><b>{fmt(geo.totalDesa)}</b><small>{fmt(geo.jumlah.adm4)} berkas kecamatan</small></div>
+              <div className="ad-kpi"><span>Batas RT/RW (SLS)</span><b>{fmt(geo.totalDesa - geo.tanpaSls.reduce((a, x) => a + x.n, 0))}</b><small>{fmt(geo.tanpaSls.reduce((a, x) => a + x.n, 0))} desa belum punya</small></div>
+            </div>
+            {geo.tanpaSls.length > 0 && <p className="ad-warn">Desa tanpa batas RT/RW: {geo.tanpaSls.map((x) => `${x.kab} (${x.n})`).join(", ")}. Layanan sumber (BPS) sedang tidak bisa diakses; coba lagi dengan <code>node scripts/fetch-sls.mjs &lt;folder&gt; 2025_1 --missing</code>, lalu terapkan dengan <code>node scripts/geo-apply.mjs &lt;folder&gt; --kering</code>.</p>}
+          </>
+        )}
+      </section>
+
+      {!rows ? <p className="ad-muted">Memuat…</p> : rows.length === 0 ? <p className="ad-empty">Belum ada program. Tekan "Tambah program".</p> : (
+        <ul className="ad-list">
+          {rows.map((p) => (
+            <li key={p.id} className={`ad-user ${p.aktif ? "" : "off"}`}>
+              <div>
+                <strong>{p.nama}</strong>
+                <small>{[p.tahun, p.nominal != null && `Rp ${fmt(p.nominal)}`, p.kuota != null && `kuota ${fmt(p.kuota)}`].filter(Boolean).join(" · ") || "Tanpa rincian"}{!p.aktif && " · nonaktif"}</small>
+              </div>
+              <div className="ad-actions">
+                <button className="ad-secondary" onClick={() => buka(p)}>Ubah</button>
+                <button className="ad-secondary" onClick={() => ubahAktif(p)}>{p.aktif ? "Nonaktifkan" : "Aktifkan"}</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  )
+}

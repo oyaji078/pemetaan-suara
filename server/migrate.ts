@@ -1,0 +1,142 @@
+import type { Db } from "./db.ts"
+
+// Migrasi berversi. Tiap langkah dijalankan SEKALI (dicatat di schema_version) dan aman diulang bila terputus di tengah.
+// SQL dibatasi ke subset yang sama untuk SQLite dan MySQL (ADD COLUMN satu per satu, tanpa DEFAULT pada TEXT).
+const now = () => new Date().toISOString()
+
+/** ADD COLUMN yang tidak gagal bila kolomnya sudah ada (langkah terputus lalu diulang). */
+async function addCol(db: Db, table: string, def: string) {
+  try {
+    await db.run(`ALTER TABLE ${table} ADD COLUMN ${def}`)
+  } catch (e) {
+    if (!/duplicate column/i.test(String(e))) throw e
+  }
+}
+
+// Langkah 1 = skema awal (CREATE IF NOT EXISTS, jadi aman di database lama yang belum punya schema_version).
+const BASE = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id VARCHAR(40) PRIMARY KEY, nama VARCHAR(120) NOT NULL, username VARCHAR(60) NOT NULL UNIQUE,
+    pass_hash VARCHAR(255) NOT NULL, role VARCHAR(20) NOT NULL, scope TEXT NOT NULL, aktif TINYINT NOT NULL DEFAULT 1)`,
+  `CREATE TABLE IF NOT EXISTS sessions (
+    token_hash CHAR(64) PRIMARY KEY, user_id VARCHAR(40) NOT NULL, expires_at BIGINT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS votes (
+    desa VARCHAR(20) PRIMARY KEY, kk INT NOT NULL, votes INT NOT NULL, by_name VARCHAR(120) NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
+  // shortcut: belum ada indeks selain PK/UNIQUE (sintaks indeks beda antara MySQL dan SQLite); tambah indeks desa/updated_at bila > ±50 ribu baris.
+  `CREATE TABLE IF NOT EXISTS penerima (
+    id VARCHAR(40) PRIMARY KEY, nik_enc TEXT NOT NULL, nik_hash CHAR(64) NOT NULL UNIQUE, nik_mask VARCHAR(20) NOT NULL,
+    nama VARCHAR(120) NOT NULL, jk CHAR(1) NOT NULL, tgl_lahir CHAR(10) NOT NULL,
+    alamat VARCHAR(255) NOT NULL, rt VARCHAR(5) NOT NULL, rw VARCHAR(5) NOT NULL,
+    desa VARCHAR(20) NOT NULL, kec VARCHAR(20) NOT NULL, kab VARCHAR(10) NOT NULL,
+    sekolah VARCHAR(120) NOT NULL, jenjang VARCHAR(10) NOT NULL, kelas VARCHAR(20) NOT NULL, program VARCHAR(80) NOT NULL,
+    tahun INT, status VARCHAR(12) NOT NULL, hp VARCHAR(20) NOT NULL, wali VARCHAR(120) NOT NULL,
+    sosmed TEXT NOT NULL, catatan TEXT NOT NULL, sumber VARCHAR(10) NOT NULL, verifikasi VARCHAR(10) NOT NULL,
+    dibuat_oleh VARCHAR(40) NOT NULL, dibuat_nama VARCHAR(120) NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS kontak_wilayah (
+    id VARCHAR(40) PRIMARY KEY, desa VARCHAR(20) NOT NULL, nama VARCHAR(120) NOT NULL, jabatan VARCHAR(80) NOT NULL, hp VARCHAR(20) NOT NULL,
+    sosmed TEXT NOT NULL, dibuat_oleh VARCHAR(40) NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS kunjungan (
+    id VARCHAR(40) PRIMARY KEY, tanggal CHAR(10) NOT NULL, mulai CHAR(5) NOT NULL, selesai CHAR(5) NOT NULL, lat DOUBLE NOT NULL, lng DOUBLE NOT NULL,
+    desa VARCHAR(20) NOT NULL, kec VARCHAR(20) NOT NULL, kab VARCHAR(10) NOT NULL, tujuan VARCHAR(30) NOT NULL, catatan TEXT NOT NULL,
+    tautan VARCHAR(300) NOT NULL, kontak_id VARCHAR(40) NOT NULL, dibuat_oleh VARCHAR(40) NOT NULL, dibuat_nama VARCHAR(120) NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS kunjungan_penerima (
+    kunjungan_id VARCHAR(40) NOT NULL, penerima_id VARCHAR(40) NOT NULL, PRIMARY KEY (kunjungan_id, penerima_id))`,
+  `CREATE TABLE IF NOT EXISTS format_impor (
+    id CHAR(32) PRIMARY KEY, user_id VARCHAR(40) NOT NULL, nama VARCHAR(80) NOT NULL, mapping TEXT NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
+]
+
+type Step = { v: number; run: (db: Db) => Promise<void> }
+export const STEPS: Step[] = [
+  { v: 1, run: async (db) => { for (const sql of BASE) await db.run(sql) } },
+  {
+    // Akun bertingkat, penguncian di database, sesi yang bisa dilihat, dan log audit.
+    v: 2,
+    run: async (db) => {
+      for (const c of [
+        "must_change TINYINT NOT NULL DEFAULT 0", "last_login VARCHAR(30) NOT NULL DEFAULT ''", "failed INT NOT NULL DEFAULT 0",
+        "locked_until BIGINT NOT NULL DEFAULT 0", "created_by VARCHAR(40) NOT NULL DEFAULT ''", "expires_at VARCHAR(10) NOT NULL DEFAULT ''",
+        "hp VARCHAR(20) NOT NULL DEFAULT ''", "catatan VARCHAR(255) NOT NULL DEFAULT ''",
+        "izin_tambah VARCHAR(600) NOT NULL DEFAULT '[]'", "izin_cabut VARCHAR(600) NOT NULL DEFAULT '[]'",
+      ]) await addCol(db, "users", c)
+      for (const c of ["created_at BIGINT NOT NULL DEFAULT 0", "last_seen BIGINT NOT NULL DEFAULT 0", "ua VARCHAR(200) NOT NULL DEFAULT ''", "ip VARCHAR(60) NOT NULL DEFAULT ''"])
+        await addCol(db, "sessions", c)
+      await db.run("UPDATE users SET role = 'koor_desa' WHERE role = 'koordinator'")
+      // Hanya-tambah: tak ada UI/API untuk mengubah atau menghapus baris. Tanpa data pribadi di detail.
+      await db.run(`CREATE TABLE IF NOT EXISTS audit_log (
+        id VARCHAR(40) PRIMARY KEY, ts VARCHAR(30) NOT NULL, user_id VARCHAR(40) NOT NULL, user_nama VARCHAR(120) NOT NULL, role VARCHAR(20) NOT NULL,
+        aksi VARCHAR(40) NOT NULL, target_jenis VARCHAR(20) NOT NULL, target_id VARCHAR(40) NOT NULL, wilayah VARCHAR(20) NOT NULL,
+        detail TEXT NOT NULL, ip VARCHAR(60) NOT NULL, ua VARCHAR(200) NOT NULL)`)
+    },
+  },
+  {
+    // Satu register orang untuk penerima beasiswa, pendukung, dan relawan (`jenis`). Hash NIK beasiswa tidak berubah (lihat penerima.ts).
+    // Tabel `votes` (angka KK/suara per desa) diganti oleh hitungan orang per desa dan tidak dipakai lagi.
+    v: 3,
+    run: async (db) => {
+      await addCol(db, "penerima", "jenis VARCHAR(12) NOT NULL DEFAULT 'beasiswa'")
+      await db.run("DROP TABLE IF EXISTS votes")
+    },
+  },
+  {
+    // Isian penerima lengkap (No. KK terenkripsi, wali, periode, koordinat…), riwayat perubahan, Sampah, penolakan verifikasi, master program.
+    v: 4,
+    run: async (db) => {
+      for (const c of [
+        "kk_enc VARCHAR(500) NOT NULL DEFAULT ''", "kk_mask VARCHAR(20) NOT NULL DEFAULT ''", "tempat VARCHAR(80) NOT NULL DEFAULT ''", "dusun VARCHAR(80) NOT NULL DEFAULT ''",
+        "email VARCHAR(120) NOT NULL DEFAULT ''", "nisn VARCHAR(20) NOT NULL DEFAULT ''", "jurusan VARCHAR(80) NOT NULL DEFAULT ''", "nominal BIGINT",
+        "mulai CHAR(10) NOT NULL DEFAULT ''", "selesai CHAR(10) NOT NULL DEFAULT ''", "alasan VARCHAR(255) NOT NULL DEFAULT ''", "hubungan VARCHAR(40) NOT NULL DEFAULT ''",
+        "hp_wali VARCHAR(20) NOT NULL DEFAULT ''", "kerja_wali VARCHAR(80) NOT NULL DEFAULT ''", "kondisi VARCHAR(80) NOT NULL DEFAULT ''",
+        "lat DOUBLE", "lng DOUBLE", "lengkap INT NOT NULL DEFAULT 0", "catatan_verif VARCHAR(255) NOT NULL DEFAULT ''", "deleted_at VARCHAR(30) NOT NULL DEFAULT ''",
+        "deleted_by VARCHAR(40) NOT NULL DEFAULT ''",
+      ]) await addCol(db, "penerima", c)
+      await db.run(`CREATE TABLE IF NOT EXISTS penerima_riwayat (
+        id VARCHAR(40) PRIMARY KEY, penerima_id VARCHAR(40) NOT NULL, ts VARCHAR(30) NOT NULL, user_id VARCHAR(40) NOT NULL, user_nama VARCHAR(120) NOT NULL,
+        kolom VARCHAR(30) NOT NULL, lama VARCHAR(255) NOT NULL, baru VARCHAR(255) NOT NULL)`)
+      await db.run(`CREATE TABLE IF NOT EXISTS program_beasiswa (
+        id VARCHAR(40) PRIMARY KEY, nama VARCHAR(80) NOT NULL, tahun INT, nominal BIGINT, kuota INT, aktif TINYINT NOT NULL DEFAULT 1, updated_at VARCHAR(30) NOT NULL)`)
+    },
+  },
+  {
+    // Tanpa verifikasi: semua data langsung sah. `created_at` (untuk grafik harian; diisi dari penanda waktu di id untuk baris lama)
+    // dan `asal` (wilayah akun pengunggah, untuk menandai kiriman lintas wilayah) ditambahkan.
+    v: 5,
+    run: async (db) => {
+      await addCol(db, "penerima", "created_at VARCHAR(30) NOT NULL DEFAULT ''")
+      await addCol(db, "penerima", "asal VARCHAR(255) NOT NULL DEFAULT ''")
+      for (const r of await db.all("SELECT id FROM penerima WHERE created_at = ''")) {
+        const ms = parseInt(String(r.id).slice(1, 9), 36)
+        if (ms > 1.5e12 && ms < 4e12) await db.run("UPDATE penerima SET created_at = ? WHERE id = ?", [new Date(ms).toISOString(), r.id])
+      }
+      await db.run("UPDATE penerima SET verifikasi = 'ok', catatan_verif = '' WHERE verifikasi <> 'ok'")
+    },
+  },
+  {
+    // Berkas per data: foto profil (tidak dienkripsi, tetap perlu izin), foto KTP, KK, dokumen (terenkripsi AES-GCM).
+    v: 6,
+    run: async (db) => {
+      await db.run(`CREATE TABLE IF NOT EXISTS berkas (
+        id VARCHAR(40) PRIMARY KEY, penerima_id VARCHAR(40) NOT NULL, jenis VARCHAR(12) NOT NULL, nama_asli VARCHAR(100) NOT NULL, mime VARCHAR(40) NOT NULL,
+        bytes INT NOT NULL, sha256 CHAR(64) NOT NULL, data LONGBLOB NOT NULL, dibuat_oleh VARCHAR(40) NOT NULL, dibuat_pada VARCHAR(30) NOT NULL)`)
+    },
+  },
+  {
+    // Ekspor terkendali: pengajuan, persetujuan atasan, masa berlaku, batas unduhan.
+    v: 7,
+    run: async (db) => {
+      await db.run(`CREATE TABLE IF NOT EXISTS ekspor (
+        id VARCHAR(40) PRIMARY KEY, nomor VARCHAR(20) NOT NULL, pemohon_id VARCHAR(40) NOT NULL, pemohon_nama VARCHAR(120) NOT NULL, pemohon_role VARCHAR(20) NOT NULL,
+        wilayah TEXT NOT NULL, jenis VARCHAR(12) NOT NULL, pii TINYINT NOT NULL, alasan VARCHAR(255) NOT NULL, baris INT NOT NULL, dibuat VARCHAR(30) NOT NULL,
+        status VARCHAR(14) NOT NULL, penyetuju_nama VARCHAR(120) NOT NULL, diputuskan VARCHAR(30) NOT NULL, kedaluwarsa VARCHAR(30) NOT NULL, unduhan INT NOT NULL, catatan VARCHAR(255) NOT NULL)`)
+    },
+  },
+]
+
+export async function migrate(db: Db) {
+  await db.run("CREATE TABLE IF NOT EXISTS schema_version (v INT PRIMARY KEY, applied_at VARCHAR(30) NOT NULL)")
+  const cur = Number((await db.all("SELECT MAX(v) AS v FROM schema_version"))[0]?.v ?? 0)
+  for (const s of STEPS)
+    if (s.v > cur) {
+      await s.run(db)
+      await db.run("INSERT INTO schema_version (v, applied_at) VALUES (?,?)", [s.v, now()])
+    }
+}

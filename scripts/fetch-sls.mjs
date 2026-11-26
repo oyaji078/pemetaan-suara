@@ -36,6 +36,8 @@ async function fetchDesa(code) {
 }
 
 for (const d of desa) {
+  // --missing: lewati desa yang berkas SLS-nya sudah ada (dipakai setelah fetch-wilayah.mjs)
+  if (process.argv[4] === "--missing" && existsSync(`public/geo/adm5/${d.code}.geojson`)) continue
   report.total++
   try {
     const fc = await fetchDesa(d.code)

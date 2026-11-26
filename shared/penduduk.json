@@ -1,0 +1,29 @@
+{
+  "diambil": "2026-11-26",
+  "catatan": "Angka diambil dari tabel resmi BPS Provinsi NTB yang tampil di halaman web (bukan ditulis dari ingatan). Tingkat kecamatan/desa belum tersedia. proy2025 aslinya dalam ribu jiwa (satu desimal), disimpan dalam jiwa dibulatkan ke ratusan.",
+  "sumber": {
+    "sp2020": {
+      "judul": "[Sensus Penduduk] Jumlah Penduduk Nusa Tenggara Barat Menurut Kabupaten/Kota dan Jenis Kelamin",
+      "keterangan": "Hasil Sensus Penduduk 2020 (September 2020), jiwa",
+      "url": "https://ntb.bps.go.id/id/statistics-table/2/MzQ4IzI=/-sensus-penduduk-jumlah-penduduk-nusa-tenggara-barat-menurut-kabupaten-kota-dan-jenis-kelamin.html"
+    },
+    "proy2025": {
+      "judul": "Jumlah Penduduk, Laju Pertumbuhan Penduduk, ... Menurut Kabupaten/Kota di Provinsi Nusa Tenggara Barat, 2025",
+      "keterangan": "berbasis Hasil Sensus Penduduk 2020, kondisi pertengahan tahun 2025 (Juni), dalam ribu jiwa; diperbarui 18 Februari 2025",
+      "url": "https://ntb.bps.go.id/id/statistics-table/3/V1ZSbFRUY3lTbFpEYTNsVWNGcDZjek53YkhsNFFUMDkjMw==/jumlah-penduduk--laju-pertumbuhan-penduduk--distribusi-persentase-penduduk--kepadatan-penduduk--rasio-jenis-kelamin-penduduk-menurut-kabupaten-kota-di-provinsi-nusa-tenggara-barat--2025.html?year=2025"
+    }
+  },
+  "totalNtb": { "sp2020": 5320092, "proy2025": 5731100 },
+  "kab": {
+    "ID5201": { "nama": "Lombok Barat", "sp2020": 721481, "proy2025": 776300 },
+    "ID5202": { "nama": "Lombok Tengah", "sp2020": 1034859, "proy2025": 1129800 },
+    "ID5203": { "nama": "Lombok Timur", "sp2020": 1325240, "proy2025": 1437400 },
+    "ID5204": { "nama": "Sumbawa", "sp2020": 509753, "proy2025": 543700 },
+    "ID5205": { "nama": "Dompu", "sp2020": 236665, "proy2025": 254700 },
+    "ID5206": { "nama": "Bima", "sp2020": 514105, "proy2025": 551400 },
+    "ID5207": { "nama": "Sumbawa Barat", "sp2020": 145798, "proy2025": 158100 },
+    "ID5208": { "nama": "Lombok Utara", "sp2020": 247400, "proy2025": 265200 },
+    "ID5271": { "nama": "Kota Mataram", "sp2020": 429651, "proy2025": 448800 },
+    "ID5272": { "nama": "Kota Bima", "sp2020": 155140, "proy2025": 165800 }
+  }
+}

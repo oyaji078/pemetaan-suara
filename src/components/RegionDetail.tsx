@@ -1,15 +1,19 @@
 import { useEffect, useState } from "react"
 import { Icon } from "../Icon"
 import { STATUS_LABEL, fmt, levelLabel, statsFor, statusOf, type RegionFeature } from "../data"
+import type { Ringkas } from "../../shared/kunjungan.ts"
+import { sumRingkas } from "./Linimasa"
 
 type Props = {
   path: RegionFeature[]
   loading?: boolean
+  /** Ringkasan kunjungan/beasiswa per desa; hanya ada bila pengguna sudah masuk. */
+  ringkas?: Map<string, Ringkas> | null
   onBack: () => void
 }
 
 // Desktop: kartu di kanan peta. Mobile: bottom sheet yang bisa dibuka/ditutup.
-export function RegionDetail({ path, loading, onBack }: Props) {
+export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
   const region = path.at(-1)?.properties
   const [open, setOpen] = useState(true)
   useEffect(() => setOpen(true), [region?.code])
@@ -29,6 +33,7 @@ export function RegionDetail({ path, loading, onBack }: Props) {
   const stat = statsFor(region.code)
   const status = stat && statusOf(stat.percent)
   const parents = path.slice(0, -1).map((r) => r.properties.name)
+  const visit = ringkas && region.level <= 4 ? sumRingkas(ringkas, region.code) : null
 
   return (
     <article className={`region-detail glass ${open ? "open" : ""}`}>
@@ -40,7 +45,7 @@ export function RegionDetail({ path, loading, onBack }: Props) {
           <strong>{region.name}</strong>
         </span>
         <span className={`level-pill ${status ?? "kosong"}`}>
-          {stat ? `${stat.percent}% · ${STATUS_LABEL[status!]}` : "Belum ada data"}
+          {stat ? `${fmt(stat.total)} pendukung · ${STATUS_LABEL[status!]}` : "Belum ada data"}
         </span>
         <i className="detail-toggle">
           <Icon name="chevron" size={18} />
@@ -58,29 +63,47 @@ export function RegionDetail({ path, loading, onBack }: Props) {
           <>
             <dl className="detail-stats">
               <div>
-                <dt>Capaian</dt>
-                <dd>{stat.percent}%</dd>
+                <dt>Total</dt>
+                <dd>{fmt(stat.total)}</dd>
               </div>
               <div>
-                <dt>Kepala keluarga</dt>
-                <dd>{fmt(stat.kk)}</dd>
-              </div>
-              <div>
-                <dt>Suara</dt>
-                <dd>{fmt(stat.votes)}</dd>
+                <dt>Desa/kel. berdata</dt>
+                <dd>{stat.count}</dd>
               </div>
             </dl>
             <p className="detail-note">
-              DEMO · data simulasi
-              {region.level < 4 &&`, agregat dari ${stat.count} desa/kelurahan yang punya data`}.
+              Pendukung yang sudah terverifikasi
+              {region.level < 4 && `, agregat dari ${stat.count} desa/kelurahan yang punya data`}. Status: {fmt(stat.percent)}% dari wilayah terbanyak di tingkat ini.
             </p>
           </>
         ) : (
           <p className="detail-note">
             {region.level === 5
-              ? "Data suara dicatat per desa/kelurahan, belum per SLS."
+              ? "Data dicatat per desa/kelurahan, belum per SLS."
               : "Belum ada data statistik untuk wilayah ini."}
           </p>
+        )}
+
+        {visit && (
+          <>
+            <dl className="detail-stats detail-visits">
+              <div>
+                <dt>Kunjungan</dt>
+                <dd>{fmt(visit.kunjungan)}</dd>
+              </div>
+              <div>
+                <dt>Terakhir</dt>
+                <dd>{visit.terakhir ? new Date(visit.terakhir + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "–"}</dd>
+              </div>
+              <div>
+                <dt>Penerima</dt>
+                <dd>{fmt(visit.penerima)}</dd>
+              </div>
+            </dl>
+            <p className="detail-note">
+              {visit.kunjungan ? "Wilayah ini sudah dikunjungi" : "Belum pernah dikunjungi"} · {fmt(visit.kontak)} kontak person
+            </p>
+          </>
         )}
 
         <button className="detail-back" onClick={onBack}>

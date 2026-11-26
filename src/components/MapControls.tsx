@@ -35,7 +35,8 @@ export function MapControls({ map, onReset, legendOpen, onToggleLegend }: Props)
 
       {legendOpen && (
         <div className="legend glass">
-          <strong>Capaian suara (DEMO)</strong>
+          <strong>Jumlah pendukung</strong>
+          <small>dibanding wilayah terbanyak</small>
           {BINS.map((bin) => (
             <span key={bin.label}>
               <i style={{ background: bin.color }} /> {bin.label}

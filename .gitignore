@@ -19,3 +19,12 @@ logs/
 # beside it.
 /.plugins/
 /.opencode-skills/
+
+# Database SQLite pengembangan
+*.sqlite
+*.sqlite-*
+
+# Cadangan database dan cadangan data peta lokal
+/cadangan/
+/public/geo.cadangan-*/
+/public/geo.next/

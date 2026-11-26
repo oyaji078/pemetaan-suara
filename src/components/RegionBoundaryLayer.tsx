@@ -11,7 +11,7 @@ import {
 } from "../data"
 import { useStore } from "../store"
 
-const ATTRIBUTION = "Batas wilayah: BPS 2020 via HDX (CC BY-IGO); SLS: BPS Wilkerstat 2025"
+const ATTRIBUTION = "Batas wilayah: BPS Wilkerstat 2025 (kecamatan, desa, SLS); provinsi dan kabupaten: BPS 2020 via HDX (CC BY-IGO)"
 
 type Props = {
   features: RegionFeature[]

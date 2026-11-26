@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import L, { type LatLng, type Map as LeafletMap } from "leaflet"
 import { LayerGroup, LayersControl, MapContainer, Popup, ScaleControl, TileLayer } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
 import { fmt, levelLabel, statsFor, type RegionFeature } from "../data"
 import { RegionBoundaryLayer } from "./RegionBoundaryLayer"
 import { MapControls } from "./MapControls"
+import { VisitedLayer, sumRingkas } from "./Linimasa"
+import type { Ringkas } from "../../shared/kunjungan.ts"
 
 // Tampilan awal = batas Kecamatan Selong (START_PATH di App.tsx), supaya tile peta langsung
 // diminta pada zoom akhir tanpa menunggu GeoJSON. Ubah bersamaan dengan START_PATH.
@@ -31,6 +33,10 @@ type Props = {
   popup: MapPopup | null
   onClosePopup: (closed: MapPopup) => void
   onSelect: (feature: RegionFeature, at: LatLng) => void
+  /** Ringkasan kunjungan per desa (pengguna masuk): menyalakan lapisan "Daerah dikunjungi". */
+  ringkas?: Map<string, Ringkas> | null
+  /** Lapisan tambahan di dalam peta (mis. rute linimasa). */
+  overlays?: ReactNode
 }
 
 export function InteractiveMap(props: Props) {
@@ -62,6 +68,7 @@ export function InteractiveMap(props: Props) {
   }, [map])
 
   const stat = popup && statsFor(popup.feature.properties.code)
+  const visit = popup && props.ringkas && popup.feature.properties.level <= 4 ? sumRingkas(props.ringkas, popup.feature.properties.code) : null
 
   return (
     <div className="map-canvas" ref={wrapper}>
@@ -100,7 +107,15 @@ export function InteractiveMap(props: Props) {
               />
             </LayerGroup>
           </LayersControl.Overlay>
+          {props.ringkas && (
+            <LayersControl.Overlay checked name="Daerah dikunjungi">
+              <LayerGroup>
+                <VisitedLayer features={props.features} ringkas={props.ringkas} />
+              </LayerGroup>
+            </LayersControl.Overlay>
+          )}
         </LayersControl>
+        {props.overlays}
         <ScaleControl position="bottomleft" imperial={false} />
 
         {popup && (
@@ -117,11 +132,15 @@ export function InteractiveMap(props: Props) {
               </span>
               {stat ? (
                 <p>
-                  {stat.percent}% · {fmt(stat.votes)} suara dari {fmt(stat.kk)} KK
-                  <em>DEMO</em>
+                  {fmt(stat.total)} pendukung
                 </p>
               ) : (
                 <p>Belum ada data statistik</p>
+              )}
+              {visit && (
+                <p>
+                  {visit.kunjungan ? `${visit.kunjungan} kunjungan, terakhir ${visit.terakhir}` : "Belum pernah dikunjungi"} · {visit.penerima} penerima
+                </p>
               )}
             </div>
           </Popup>

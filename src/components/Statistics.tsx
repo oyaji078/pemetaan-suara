@@ -9,23 +9,15 @@ export function Statistics({ region }: { region: RegionFeature | null }) {
         <span>{region?.properties.name ?? "Seluruh wilayah"}</span>
         {stat ? (
           <strong>
-            {fmt(stat.kk)} <small>KK</small>
+            {fmt(stat.total)} <small>pendukung</small>
           </strong>
         ) : (
           <strong className="empty">Belum ada data</strong>
         )}
-        <em className="safe">DEMO · data simulasi</em>
+        <em className="safe">Pendukung terverifikasi</em>
       </div>
       {stat && (
         <dl className="summary-side">
-          <div>
-            <dt>Suara</dt>
-            <dd>{fmt(stat.votes)}</dd>
-          </div>
-          <div>
-            <dt>Capaian</dt>
-            <dd>{stat.percent}%</dd>
-          </div>
           <div>
             <dt>Desa/kel. berdata</dt>
             <dd>{stat.count}</dd>
