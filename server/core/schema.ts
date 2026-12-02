@@ -99,6 +99,21 @@ export const penerima = mysqlTable("penerima", {
   deletedBy: varchar("deleted_by", { length: 40 }).notNull().default(""),
   createdAt: varchar("created_at", { length: 30 }).notNull().default(""),
   asal: varchar("asal", { length: 255 }).notNull().default(""),
+  sls: varchar("sls", { length: 20 }).notNull().default(""),
+})
+
+export const wilayah = mysqlTable("wilayah", {
+  kode: varchar("kode", { length: 20 }).primaryKey(),
+  tingkat: tinyint("tingkat").notNull(), // 2 kabupaten/kota, 3 kecamatan, 4 desa/kelurahan, 5 SLS
+  nama: varchar("nama", { length: 160 }).notNull(),
+  induk: varchar("induk", { length: 20 }).notNull(),
+})
+
+export const fitur = mysqlTable("fitur", {
+  kode: varchar("kode", { length: 40 }).primaryKey(),
+  aktif: tinyint("aktif").notNull(),
+  diubah: varchar("diubah", { length: 30 }).notNull(),
+  oleh: varchar("oleh", { length: 120 }).notNull(),
 })
 
 export const kontakWilayah = mysqlTable("kontak_wilayah", {

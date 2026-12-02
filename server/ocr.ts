@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono"
 import { KTP_KEYS, type KtpFields } from "../shared/ktp.ts"
 import type { User } from "../shared/perm.ts"
 
-type Deps = { actor: (c: Context) => Promise<User | null>; apiKey?: string; model: string; fetch: typeof fetch }
+type Deps = { actor: (c: Context) => Promise<User | null>; apiKey?: string; model: string; fetch: typeof fetch; aktif: () => Promise<boolean> }
 
 const MEDIA = ["image/jpeg", "image/png", "image/webp"]
 const MAX_B64 = 7_000_000 // ±5 MB gambar
@@ -25,18 +25,19 @@ function extractFields(text: string): KtpFields | null {
  * OCR cadangan lewat Claude (opsional): aktif hanya bila server punya ANTHROPIC_API_KEY. Foto dikirim ke pihak ketiga,
  * jadi klien wajib meminta persetujuan petugas lebih dulu. Foto dan isinya tidak dicatat dan tidak disimpan.
  */
-export function mountOcr(app: Hono, { actor, apiKey, model, fetch }: Deps) {
+export function mountOcr(app: Hono, { actor, apiKey, model, fetch, aktif }: Deps) {
   // shortcut: pembatas di memori satu proses; pindahkan ke database bila server lebih dari satu.
   const used = new Map<string, number[]>()
 
   app.get("/api/ocr/status", async (c) => {
     if (!(await actor(c))) return c.json({ error: "Silakan masuk lagi." }, 401)
-    return c.json({ claude: !!apiKey })
+    return c.json({ claude: !!apiKey && (await aktif()) })
   })
 
   app.post("/api/ocr", async (c) => {
     const me = await actor(c)
     if (!me) return c.json({ error: "Silakan masuk lagi." }, 401)
+    if (!(await aktif())) return c.json({ error: "Fitur Pindai KTP sedang dimatikan." }, 403)
     if (!apiKey) return c.json({ error: "OCR Claude belum diaktifkan di server." }, 503)
     if (Number(c.req.header("content-length") ?? 0) > MAX_B64 + 1024) return c.json({ error: "Foto terlalu besar." }, 413)
 

@@ -6,6 +6,9 @@ import type { Db } from "./core/db.ts"
 import { mountAkun } from "./modul/akun/routes.ts"
 import { mountBerkas } from "./modul/berkas/routes.ts"
 import { mountEkspor } from "./modul/ekspor/routes.ts"
+import { FiturRepo } from "./modul/fitur/repo.ts"
+import { mountFitur } from "./modul/fitur/routes.ts"
+import { FiturService } from "./modul/fitur/service.ts"
 import { mountKunjungan } from "./modul/kunjungan/routes.ts"
 import { mountLog } from "./modul/log/routes.ts"
 import { PenerimaRepo } from "./modul/penerima/repo.ts"
@@ -37,7 +40,8 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   const nik = nikCrypto(nikKey)
   const sesi = new SesiService(new SesiRepo(db.orm, nik))
   const actor = pembacaSesi(sesi)
-  const penerima = new PenerimaService(new PenerimaRepo(db.orm, nik), nik, desa)
+  const fitur = new FiturService(new FiturRepo(db.orm))
+  const penerima = new PenerimaService(new PenerimaRepo(db.orm, nik), nik, desa, fitur)
 
   // Header keamanan untuk semua jawaban. CSP: skrip hanya dari sendiri; gambar/ubin peta dari OpenStreetMap; OCR di browser memakai worker blob + wasm.
   const prod = process.env.NODE_ENV === "production"
@@ -66,7 +70,7 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   // Hitungan pendukung sah per desa untuk warna peta: hanya untuk yang sudah masuk, hanya dalam wilayahnya, tanpa data pribadi.
   app.get("/api/bootstrap", async (c) => {
     const me = await actor(c)
-    return c.json({ user: me, orang: me ? await penerima.orangPerDesa(me) : {} })
+    return c.json({ user: me, orang: me ? await penerima.orangPerDesa(me) : {}, fitur: me ? await fitur.status() : {} })
   })
   mountSesi(app, { svc: sesi, actor, audit })
 
@@ -80,8 +84,9 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   mountBerkas(app, { db, actor, nik, audit })
   mountEkspor(app, { db, actor, nik, audit, desa })
   mountKunjungan(app, { db, actor, desa, audit, nik })
-  mountOcr(app, { actor, apiKey: anthropicKey, model: ocrModel, fetch: doFetch })
+  mountOcr(app, { actor, apiKey: anthropicKey, model: ocrModel, fetch: doFetch, aktif: () => fitur.aktif("scan_ktp") })
   mountAkun(app, { db, actor, desa, audit, nik })
   mountLog(app, { db, actor })
+  mountFitur(app, { svc: fitur, actor, audit })
   return app
 }

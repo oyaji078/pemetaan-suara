@@ -1,6 +1,6 @@
 # Tahap 1: Fondasi (rancangan rinci)
 
-Status: **menunggu persetujuan**. Induknya: [peta jalan](2026-12-02-rencana-peningkatan-design.md), yang sudah disetujui beserta MySQL untuk pengembangan dan daftar kolom yang dienkripsi.
+Status: **disetujui dan selesai dikerjakan (2026-12-03)**. Induknya: [peta jalan](2026-12-02-rencana-peningkatan-design.md), yang sudah disetujui beserta MySQL untuk pengembangan dan daftar kolom yang dienkripsi.
 
 ## Tujuan
 Menyiapkan lapisan data yang kuat sebelum Bank Data, antrean foto KTP, dan laporan dibangun di atasnya.

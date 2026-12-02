@@ -160,6 +160,10 @@ export async function resolvePath(codes: string[]) {
 // ---------------------------------------------------------------------------
 // DAFTAR DESA/KELURAHAN (tanpa geometri) untuk halaman admin: kecil dan cepat dimuat.
 // ---------------------------------------------------------------------------
+/** SLS (RT/dusun/lingkungan) satu desa, dari berkas batas yang sama dengan peta. */
+export const loadSls = async (desa: string) =>
+  ((await fetchGeo(`adm5/${desa}.geojson`)) ?? []).map((f) => ({ code: String(f.properties.code), name: String(f.properties.name) })).sort((a, b) => a.name.localeCompare(b.name, "id"))
+
 export type Desa = { code: string; name: string; kec: string; kecName: string; kab: string; kabName: string }
 let desaIndex: Promise<Desa[]> | undefined
 export const loadDesaIndex = () =>

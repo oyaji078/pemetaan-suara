@@ -10,6 +10,7 @@ import { gagal, type Gagal } from "../../core/hasil.ts"
 import type { DesaInfo } from "../../core/wilayah.ts"
 import { newId } from "../../id.ts"
 import type { NikCrypto } from "../../core/nikcrypto.ts"
+import type { FiturService } from "../fitur/service.ts"
 import type { BarisDenganFoto, BarisPenerima, PenerimaRepo } from "./repo.ts"
 
 const PAGE = 40
@@ -23,7 +24,7 @@ const MAX: Record<string, [number, string]> = {
 // Kolom yang dicatat di riwayat: [field, nama di riwayat, sensitif]. Yang sensitif hanya dicatat "diubah", tanpa nilainya.
 const RIWAYAT: [keyof BarisPenerima, string, boolean][] = [
   ...(["nama", "rt", "rw", "dusun", "desa", "sekolah", "jenjang", "kelas", "program", "tahun", "status", "wali", "catatan", "tempat", "nisn", "jurusan", "nominal", "mulai", "selesai", "alasan", "hubungan"] as const).map((k): [keyof BarisPenerima, string, boolean] => [k, k, false]),
-  ["kerjaWali", "kerja_wali", false], ["kondisi", "kondisi", false], ["alamat", "alamat", true], ["lat", "lat", true], ["lng", "lng", true], ["hp", "hp", true], ["hpWali", "hp_wali", true], ["email", "email", true], ["kkMask", "kk", true], ["nikMask", "nik", true],
+  ["kerjaWali", "kerja_wali", false], ["sls", "sls", true], ["kondisi", "kondisi", false], ["alamat", "alamat", true], ["lat", "lat", true], ["lng", "lng", true], ["hp", "hp", true], ["hpWali", "hp_wali", true], ["email", "email", true], ["kkMask", "kk", true], ["nikMask", "nik", true],
 ]
 
 /** Galat Drizzle membungkus galat MySQL di `cause`. */
@@ -42,7 +43,7 @@ const toPenerima = (r: BarisDenganFoto, me: User): Penerima => {
   const lihatHp = can(me, "nik.buka") // peran tanpa hak ini hanya melihat nomor tersamar
   return {
     id: r.id, nik: r.nikMask, nama: r.nama, jk: r.jk as Penerima["jk"], lahir: r.tglLahir, alamat: r.alamat, rt: r.rt, rw: r.rw,
-    desa: r.desa, kec: r.kec, kab: r.kab, sekolah: r.sekolah, jenjang: r.jenjang, kelas: r.kelas, program: r.program,
+    desa: r.desa, sls: r.sls, kec: r.kec, kab: r.kab, sekolah: r.sekolah, jenjang: r.jenjang, kelas: r.kelas, program: r.program,
     tahun: r.tahun, status: r.status as Penerima["status"], hp: lihatHp ? r.hp : maskHp(r.hp), wali: r.wali, sosmed: JSON.parse(r.sosmed), catatan: r.catatan,
     sumber: r.sumber as Penerima["sumber"], verifikasi: "ok", oleh: r.dibuatNama, diubah: r.updatedAt, luar: !inScope(me, r.desa), jenis,
     kk: r.kkMask, tempat: r.tempat, dusun: r.dusun, email: lihatHp ? r.email : "", nisn: r.nisn, jurusan: r.jurusan,
@@ -61,8 +62,10 @@ export class PenerimaService {
   repo: PenerimaRepo
   nik: NikCrypto
   desa: Map<string, DesaInfo>
+  fitur: FiturService
   antre = antrean()
-  constructor(repo: PenerimaRepo, nik: NikCrypto, desa: Map<string, DesaInfo>) {
+  constructor(repo: PenerimaRepo, nik: NikCrypto, desa: Map<string, DesaInfo>, fitur: FiturService) {
+    this.fitur = fitur
     this.repo = repo
     this.nik = nik
     this.desa = desa
@@ -130,7 +133,7 @@ export class PenerimaService {
     }
     return {
       v: {
-        info, jenis, nama: t("nama"), alamat: t("alamat"), rt: t("rt"), rw: t("rw"), desa: t("desa"), sekolah: t("sekolah"),
+        info, jenis, nama: t("nama"), alamat: t("alamat"), rt: t("rt"), rw: t("rw"), desa: t("desa"), sls: t("sls"), sekolah: t("sekolah"),
         jenjang: t("jenjang"), kelas: t("kelas"), program: t("program"), tahun, status, hp: hp.hp, wali: t("wali"), sosmed, catatan: t("catatan"),
         tempat: t("tempat"), dusun: t("dusun"), email: t("email"), nisn: t("nisn"), jurusan: t("jurusan"), nominal, mulai: mulai.tgl, selesai: selesai.tgl,
         alasan: t("alasan"), hubungan: t("hubungan"), hpWali: hpWali.hp, kerjaWali: t("kerjaWali"), kondisi, geo, kk,
@@ -158,6 +161,10 @@ export class PenerimaService {
     const cleaned = this.clean(b)
     if (!cleaned.v) return gagal(cleaned.error ?? "Input tidak valid.")
     const r = cleaned.v
+    // Asal data hanya berlaku untuk data baru; fitur yang dimatikan ditolak di sini, jalur apa pun yang memakainya.
+    if (!old && r.sumber !== "manual" && !(await this.fitur.aktif(r.sumber === "scan" ? "scan_ktp" : "impor_excel")))
+      return gagal(r.sumber === "scan" ? "Fitur Pindai KTP sedang dimatikan." : "Fitur Impor Excel sedang dimatikan.", 403)
+    if (r.sls && !(await this.repo.slsSah(r.sls, r.desa))) return gagal("SLS/dusun tidak sesuai dengan desa yang dipilih.")
 
     const hash = this.hashFor(r.info.nik, r.jenis)
     const dup = await this.repo.cariHash(hash)
@@ -177,7 +184,7 @@ export class PenerimaService {
     const d = this.desa.get(r.desa)!
     const isi = {
       nikHash: hash, nikEnc: this.nik.encrypt(r.info.nik), nikMask: maskNik(r.info.nik), nama: r.nama, jk: r.info.jk, tglLahir: r.info.lahir,
-      alamat: r.alamat, rt: r.rt, rw: r.rw, desa: r.desa, kec: d.kec, kab: d.kab, sekolah: r.sekolah, jenjang: r.jenjang,
+      alamat: r.alamat, rt: r.rt, rw: r.rw, desa: r.desa, sls: r.sls, kec: d.kec, kab: d.kab, sekolah: r.sekolah, jenjang: r.jenjang,
       kelas: r.kelas, program: r.program, tahun: r.tahun, status: r.status, hp: r.hp, wali: r.wali, sosmed: JSON.stringify(r.sosmed),
       catatan: r.catatan, verifikasi: "ok", catatanVerif: "", updatedAt: new Date().toISOString(),
       kkEnc: r.kk ? this.nik.encrypt(r.kk) : (old?.kkEnc ?? ""), kkMask: r.kk ? maskNik(r.kk) : (old?.kkMask ?? ""),

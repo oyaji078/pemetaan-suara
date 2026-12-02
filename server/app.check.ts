@@ -7,6 +7,7 @@ import { createApp } from "./app.ts"
 import { PenerimaRepo } from "./modul/penerima/repo.ts"
 import { dbUji, migrate, openDb } from "./core/db.ts"
 import { seed } from "./seed.ts"
+import { isiWilayah } from "./core/isi-wilayah.ts"
 
 // Bawaan: database uji dari compose.yaml. Lain: TEST_DATABASE_URL (nama database wajib berakhiran _test; tabelnya DIHAPUS).
 const url = process.env.TEST_DATABASE_URL ?? "mysql://root:ujicoba@127.0.0.1:3318/suarapeta_test"
@@ -15,11 +16,14 @@ assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_dev"), false)
 assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_test"), true)
 assert.ok(dbUji(url), "Cek ini menghapus tabel: nama database wajib berakhiran _test.")
 const db = await openDb(url)
-for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
+for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "wilayah", "fitur", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
 const NIK_KEY = "test-key-test-key-test-key-test-key-0123"
 await migrate(db, { nikKey: NIK_KEY })
 await migrate(db, { nikKey: NIK_KEY }) // aman diulang
 await seed(db, true)
+assert.ok((await isiWilayah(db)) > 29_000)
+assert.equal(await isiWilayah(db), 0) // peta tidak berubah: tidak ditulis ulang
+assert.deepEqual((await db.all("SELECT tingkat, COUNT(*) AS n FROM wilayah WHERE tingkat > 0 GROUP BY tingkat ORDER BY tingkat")).map((r) => [Number(r.tingkat), Number(r.n)]), [[2, 10], [3, 117], [4, 1180], [5, 27921]])
 const app = createApp(db, { nikKey: NIK_KEY })
 
 const PANCOR = "ID5203070009"
@@ -922,6 +926,43 @@ assert.equal(serentak.filter((r) => r.status === 200).length, 2)
 // batas 5 pengajuan per hari juga: sudah 4, jadi dari 6 serentak hanya 1 yang diterima
 const banyak = await Promise.all(Array.from({ length: 6 }, () => ek(koor2, { jenis: "pendukung", alasan: "Uji pengajuan serentak berkali-kali" })))
 assert.deepEqual([banyak.filter((r) => r.status === 200).length, banyak.filter((r) => r.status === 429).length], [1, 5])
+
+// ===================== SLS/dusun: hanya yang memang bagian dari desanya =====================
+const slsDi = async (desa: string) => String((await db.all("SELECT kode FROM wilayah WHERE induk = ? AND tingkat = 5 ORDER BY kode LIMIT 1", [desa]))[0].kode)
+const [slsPancor, slsSekarteja] = [await slsDi(PANCOR), await slsDi(SEKARTEJA)]
+assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970101", nama: "Salah Sls", sls: slsSekarteja }))).status, 400)
+assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970101", nama: "Salah Sls", sls: "x' OR 1=1" }))).status, 400)
+const bersls = await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970101", nama: "Punya Sls", sls: slsPancor }))
+assert.equal(bersls.error, null)
+assert.equal((await call("GET", `/api/penerima/${bersls.id}`, koor2)).sls, slsPancor)
+
+// ===================== feature flag: server menolak, bukan hanya menyembunyikan =====================
+const atur = (cookie: string | undefined, kode: string, aktif: unknown) => call("PUT", `/api/fitur/${kode}`, cookie, { aktif })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true })
+assert.deepEqual((await boot()).fitur, {})
+assert.equal((await atur(admin2, "scan_ktp", false)).status, 403)
+assert.equal((await call("GET", "/api/fitur", admin2)).status, 403)
+assert.equal((await atur(undefined, "scan_ktp", false)).status, 401)
+assert.equal((await atur(sa, "tidak_ada", false)).status, 404)
+assert.equal((await atur(sa, "scan_ktp", "false")).status, 400)
+assert.equal((await atur(sa, "scan_ktp", false)).error, null)
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true })
+assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970102", nama: "Dari Scan", sumber: "scan" }))).status, 403)
+const lewatImpor = await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970102", nama: "Dari Scan", desa: PANCOR, sumber: "scan" }] })
+assert.equal(lewatImpor.hasil[0].ok, false)
+assert.equal((await ocr(withKey, "GET", "/api/ocr/status", koor2)).claude, false)
+assert.equal((await ocr(withKey, "POST", "/api/ocr", koor2, foto)).status, 403)
+assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970103", nama: "Ketik Manual" }))).error, null) // yang lain tetap jalan
+assert.equal((await atur(sa, "scan_ktp", true)).error, null)
+assert.equal((await atur(sa, "impor_excel", false)).error, null)
+assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, false)
+assert.equal((await call("GET", "/api/impor/format", koor2)).status, 403)
+assert.equal((await call("POST", "/api/impor/format", koor2, { nama: "x", mapping: { A: "nama" } })).status, 403)
+assert.equal((await atur(sa, "impor_excel", true)).error, null)
+assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, true)
+const daftarFitur = (await call("GET", "/api/fitur", sa)).rows
+assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true]])
+assert.ok((await call("GET", "/api/log?aksi=fitur.ubah", sa)).rows.length >= 4)
 
 // header keamanan + health
 const hres = await app.request("/api/health")

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { Icon } from "../Icon"
 import { api } from "../api"
-import { useDesaIndex, type Desa } from "../data"
+import { loadSls, useDesaIndex, type Desa } from "../data"
 import { parseNik } from "../../shared/nik.ts"
 import type { Prefill } from "../../shared/ktp.ts"
 import { JENIS_LABEL, JENJANG, KONDISI, KONDISI_LABEL, SOSMED_LABEL, STATUS, STATUS_LABEL, normalizeHp, normalizeKk, normalizeSosmed, type Jenis, type Penerima, type PenerimaInput, type SosmedKind } from "../../shared/penerima.ts"
@@ -57,6 +57,15 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
   const [kab, setKab] = useState(initial?.kab ?? pf?.kab ?? "")
   const [kec, setKec] = useState(initial?.kec ?? pf?.kec ?? "")
   const [desa, setDesa] = useState(initial?.desa ?? pf?.desa ?? "")
+  const [sls, setSls] = useState(initial?.sls ?? "")
+  const [daftarSls, setDaftarSls] = useState<{ code: string; name: string }[]>([])
+  useEffect(() => {
+    setDaftarSls([])
+    if (!desa) return
+    let batal = false
+    loadSls(desa).then((d) => !batal && setDaftarSls(d))
+    return () => void (batal = true)
+  }, [desa])
   const [dirty, setDirty] = useState<string[]>([]) // kolom yang sudah disentuh petugas: lencana keyakinannya dilepas
   const touch = (k: string) => setDirty((d) => (d.includes(k) ? d : [...d, k]))
   const [tab, setTab] = useState<"identitas" | "alamat" | "sekolah" | "kontak" | "berkas" | "riwayat">("identitas")
@@ -194,7 +203,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
     setBusy(true)
     // Tanpa `nik` (NIK belum dibuka) server memakai NIK lama.
     const body: Omit<PenerimaInput, "nik"> & { nik?: string } = {
-      ...(masked ? {} : { nik: nikClean }), nama: v.nama, alamat: v.alamat, rt: v.rt, rw: v.rw, desa, sekolah: v.sekolah, jenjang: v.jenjang, kelas: v.kelas,
+      ...(masked ? {} : { nik: nikClean }), nama: v.nama, alamat: v.alamat, rt: v.rt, rw: v.rw, desa, sls: sls.startsWith(desa) ? sls : "", sekolah: v.sekolah, jenjang: v.jenjang, kelas: v.kelas,
       program: v.program, tahun: v.tahun.trim() ? Number(v.tahun) : null, status: v.status as PenerimaInput["status"], hp: v.hp, wali: v.wali,
       catatan: v.catatan, sosmed: { instagram: v.instagram, facebook: v.facebook, tiktok: v.tiktok },
       ...(v.kk.trim() ? { kk: v.kk } : {}),
@@ -385,6 +394,17 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
               <option value="">{kec ? "Pilih desa/kelurahan" : "Pilih kecamatan dulu"}</option>
               {desas.map((d) => (
                 <option key={d.code} value={d.code}>{d.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            SLS / RT-dusun (opsional)
+            <select value={sls.startsWith(desa) ? sls : ""} disabled={!desa} onChange={(e) => pick(() => setSls(e.target.value), "sls")}>
+              <option value="">{desa ? (daftarSls.length ? "Tidak dipilih" : "Data SLS desa ini belum tersedia") : "Pilih desa/kelurahan dulu"}</option>
+              {/* kode dari peta lama tetap bisa dipertahankan */}
+              {sls && sls.startsWith(desa) && !daftarSls.some((s) => s.code === sls) && <option value={sls}>{sls}</option>}
+              {daftarSls.map((s) => (
+                <option key={s.code} value={s.code}>{s.name}</option>
               ))}
             </select>
           </label>

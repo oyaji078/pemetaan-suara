@@ -11,9 +11,10 @@ export type { Izin, Role, User } from "../shared/perm.ts"
 
 /** Jumlah pendukung sah per desa (hanya untuk yang sudah masuk, dalam wilayahnya). */
 export type Orang = Record<string, number>
-type State = { user: User | null; orang: Orang; rev: number; ready: boolean }
+/** Fitur yang sedang menyala (diatur Superadmin). Server yang menegakkan; ini hanya untuk menyembunyikan tombol. */
+type State = { user: User | null; orang: Orang; fitur: Record<string, boolean>; rev: number; ready: boolean }
 
-let state: State = { user: null, orang: {}, rev: 0, ready: false }
+let state: State = { user: null, orang: {}, fitur: {}, rev: 0, ready: false }
 const listeners = new Set<() => void>()
 
 function commit(next: Partial<State>) {
@@ -37,7 +38,7 @@ export async function refresh() {
     if (text === last && state.ready) return
     last = text
     const b = JSON.parse(text)
-    commit({ user: b.user, orang: b.orang ?? {}, ready: true })
+    commit({ user: b.user, orang: b.orang ?? {}, fitur: b.fitur ?? {}, ready: true })
   } catch {
     commit({ ready: true }) // server tak terjangkau: tampilkan yang ada
   }

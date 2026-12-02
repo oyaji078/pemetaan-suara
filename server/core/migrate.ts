@@ -184,6 +184,16 @@ export const STEPS: Step[] = [
       await db.run("UPDATE penerima_riwayat SET lama = '', baru = '' WHERE kolom = 'alamat'")
     },
   },
+  {
+    // Wilayah sebagai data sendiri (diisi dari berkas peta saat server mulai), SLS pada penerima, dan feature flag.
+    v: 10,
+    run: async (db) => {
+      await db.run("CREATE TABLE IF NOT EXISTS wilayah (kode VARCHAR(20) PRIMARY KEY, tingkat TINYINT NOT NULL, nama VARCHAR(160) NOT NULL, induk VARCHAR(20) NOT NULL)")
+      await addIndex(db, "i_wilayah_induk", "wilayah (induk)")
+      await db.run("CREATE TABLE IF NOT EXISTS fitur (kode VARCHAR(40) PRIMARY KEY, aktif TINYINT NOT NULL, diubah VARCHAR(30) NOT NULL, oleh VARCHAR(120) NOT NULL)")
+      await addCol(db, "penerima", "sls VARCHAR(20) NOT NULL DEFAULT ''")
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

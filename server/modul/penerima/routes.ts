@@ -81,8 +81,10 @@ export function mountPenerima(app: Hono, { svc, actor, audit }: Deps) {
   app.get("/api/ringkas/penerima", masukDulu(async (c, me) => c.json(await svc.ringkas(me, c.req.query("jenis")))))
   app.get("/api/statistik", masukDulu(async (c, me) => c.json(await svc.statistik(me, c.req.query("jenis")))))
 
-  app.get("/api/impor/format", masukDulu(async (c, me) => c.json(await svc.templat(me))))
+  const mati = (c: Context) => c.json({ error: "Fitur Impor Excel sedang dimatikan." }, 403)
+  app.get("/api/impor/format", masukDulu(async (c, me) => ((await svc.fitur.aktif("impor_excel")) ? c.json(await svc.templat(me)) : mati(c))))
   app.post("/api/impor/format", masukDulu(async (c, me) => {
+    if (!(await svc.fitur.aktif("impor_excel"))) return mati(c)
     const r = await svc.simpanTemplat(me, await body(c))
     return "error" in r ? tolak(c, r) : c.json({ error: null })
   }))

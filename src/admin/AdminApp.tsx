@@ -4,6 +4,7 @@ import { Icon, type IconName } from "../Icon"
 import { ROLE_LABEL, can, currentUser, logout, useStore, type Role, type User } from "../store"
 import Akun from "./Akun"
 import Ekspor from "./Ekspor"
+import Fitur from "./Fitur"
 import AkunSaya from "./AkunSaya"
 import Bantuan from "./Bantuan"
 import GantiSandi from "./GantiSandi"
@@ -15,7 +16,7 @@ import Penerima from "./Penerima"
 import Pengaturan from "./Pengaturan"
 import { goto } from "./shared"
 
-type Page = "home" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "penerima" | "kunjungan" | "saya"
+type Page = "home" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "fitur" | "penerima" | "kunjungan" | "saya"
 type Item = { hash: string; label: string; short?: string; icon: IconName; page: Page; group: string }
 const BERANDA: Item = { hash: "#/panel", label: "Beranda", icon: "home", page: "home", group: "Ringkasan" }
 const PENERIMA: Item = { hash: "#/panel/penerima", label: "Penerima beasiswa", short: "Beasiswa", icon: "graduation", page: "penerima", group: "Data" }
@@ -25,12 +26,13 @@ const EKSPOR: Item = { hash: "#/panel/ekspor", label: "Ekspor data", icon: "uplo
 const AKUN: Item = { hash: "#/panel/akun", label: "Akun & peran", icon: "settings", page: "akun", group: "Administrasi" }
 const LOG: Item = { hash: "#/panel/log", label: "Log aktivitas", icon: "history", page: "log", group: "Administrasi" }
 const PENGATURAN: Item = { hash: "#/panel/pengaturan", label: "Master data", icon: "layers", page: "pengaturan", group: "Administrasi" }
+const FITUR: Item = { hash: "#/panel/fitur", label: "Fitur", icon: "settings", page: "fitur", group: "Administrasi" }
 const BANTUAN: Item = { hash: "#/panel/bantuan", label: "Bantuan", icon: "doc", page: "bantuan", group: "Akun saya" }
 const SAYA: Item = { hash: "#/panel/saya", label: "Akun saya", icon: "edit", page: "saya", group: "Akun saya" }
 
 // Empat item pertama jadi tab bawah di ponsel; sisanya masuk "Menu lain". "Akun saya" ada untuk semua peran.
 const MENU: Record<Role, Item[]> = {
-  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, LOG, PENGATURAN, SAYA, BANTUAN],
+  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, LOG, PENGATURAN, FITUR, SAYA, BANTUAN],
   admin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, LOG, SAYA, BANTUAN],
   koor_kec: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, AKUN, SAYA, BANTUAN],
   koor_desa: [{ ...BERANDA, label: "Desa saya" }, PENERIMA, ORANG, KUNJUNGAN, EKSPOR, SAYA, BANTUAN],
@@ -104,7 +106,7 @@ export default function AdminApp({ hash }: { hash: string }) {
   const menu = MENU[user.role].filter((m) => m.page !== "akun" || can(user, "akun.kelola")).filter((m) => m.page !== "pengaturan" || can(user, "pengaturan")).filter((m) => m.page !== "ekspor" || can(user, "ekspor.langsung") || can(user, "ekspor.ajukan") || can(user, "ekspor.setujui")).filter((m) => m.page !== "log" || can(user, "log.lihat") || user.role === "superadmin")
   const current = menu.find((m) => hash === m.hash || (m.hash !== "#/panel" && hash.startsWith(m.hash + "/"))) ?? menu[0] // alamat yang tidak dikenal/tidak boleh → halaman awal
   const view = (page: Page, u: User) =>
-    page === "home" ? <Home user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
+    page === "home" ? <Home user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "fitur" ? <Fitur /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
   const tabs = menu.length > TAB + 1 ? menu.slice(0, TAB) : menu
   const sisaMenu = menu.slice(tabs.length)
   const lainAktif = sisaMenu.includes(current)

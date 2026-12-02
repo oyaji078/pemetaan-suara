@@ -22,6 +22,7 @@ export const AKSI_LABEL: Record<string, string> = {
   "penerima.permanen": "Menghapus data permanen",
   "kk.buka": "Menampilkan No. KK utuh",
   "pengaturan.program": "Mengubah master program",
+  "fitur.ubah": "Menyalakan/mematikan fitur",
   "impor.jalan": "Mengimpor data",
   "kunjungan.buat": "Mencatat kunjungan",
   "kunjungan.ubah": "Mengubah kunjungan",

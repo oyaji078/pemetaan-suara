@@ -3,7 +3,7 @@ import { Icon } from "../Icon"
 import { api } from "../api"
 import { fmt, useDesaIndex } from "../data"
 import { JENIS_LABEL, JENJANG, STATUS, STATUS_LABEL, type Jenis, type Penerima as P } from "../../shared/penerima.ts"
-import { can, type User } from "../store"
+import { can, type User, useStore } from "../store"
 import type { Prefill } from "../../shared/ktp.ts"
 import PenerimaForm from "./PenerimaForm"
 import BerkasPanel, { Avatar } from "./berkas"
@@ -77,6 +77,9 @@ type DaftarProps = { user: User; jenis: Jenis; notice: string | null; onNew: () 
 function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: DaftarProps) {
   const mine = useMyDesa(user)
   const all = useDesaIndex()
+  const { fitur } = useStore()
+  const bisaImpor = !!fitur.impor_excel
+  const bisaScan = jenis === "beasiswa" && !!fitur.scan_ktp
   const [q, setQ] = useState("")
   const [dq, setDq] = useState("")
   const [jenjang, setJenjang] = useState("")
@@ -143,8 +146,8 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
         </div>
         {can(user, "tulis") && (
           <div className="ad-actions">
-            <button className="ad-secondary" onClick={onImport}><Icon name="upload" size={16} /> Impor Excel</button>
-            {beasiswa && <button className="ad-secondary" onClick={onScan}><Icon name="camera" size={16} /> Scan KTP</button>}
+            {bisaImpor && <button className="ad-secondary" onClick={onImport}><Icon name="upload" size={16} /> Impor Excel</button>}
+            {bisaScan && <button className="ad-secondary" onClick={onScan}><Icon name="camera" size={16} /> Scan KTP</button>}
             <button className="ad-primary" onClick={onNew}><Icon name="plus" size={16} /> Tambah {beasiswa ? "penerima" : nama}</button>
           </div>
         )}
@@ -201,7 +204,7 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
         rowKey={(p) => p.id}
         rowTone={tone}
         onRowClick={setDetail}
-        empty={filtered ? "Tidak ada data yang cocok dengan saringan ini." : beasiswa ? <>Belum ada data. Tekan <strong>Tambah</strong>, <strong>Scan KTP</strong>, atau <strong>Impor Excel</strong> untuk memulai.</> : <>Belum ada relawan. Tekan <strong>Tambah relawan</strong> atau <strong>Impor Excel</strong> untuk memulai.</>}
+        empty={filtered ? "Tidak ada data yang cocok dengan saringan ini." : <>{beasiswa ? "Belum ada data." : "Belum ada relawan."} Tekan <strong>{beasiswa ? "Tambah penerima" : `Tambah ${nama}`}</strong>{bisaScan && <>, <strong>Scan KTP</strong></>}{bisaImpor && <>, <strong>Impor Excel</strong></>} untuk memulai.</>}
         cols={[
           { key: "nama", head: "Nama", cell: (p) => (
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>

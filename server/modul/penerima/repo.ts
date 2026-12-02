@@ -7,7 +7,7 @@ import { dalamWilayah } from "../../core/scope.ts"
 import type { NikCrypto } from "../../core/nikcrypto.ts"
 import { bukaPenerima, segelPenerima, type BarisPenerima, type IsiPenerima } from "../../core/penerima-sandi.ts"
 import * as skema from "../../core/schema.ts"
-import { auditLog, berkas, formatImpor, kunjunganPenerima, penerima, penerimaRiwayat, programBeasiswa } from "../../core/schema.ts"
+import { auditLog, berkas, formatImpor, kunjunganPenerima, penerima, penerimaRiwayat, programBeasiswa, wilayah } from "../../core/schema.ts"
 
 export type { BarisPenerima }
 export type BarisDenganFoto = BarisPenerima & { fotoId: string | null }
@@ -113,6 +113,11 @@ export class PenerimaRepo {
   }
   relawanLama() {
     return this.orm.select({ id: penerima.id, nikEnc: penerima.nikEnc }).from(penerima).where(eq(penerima.jenis, "relawan"))
+  }
+
+  /** SLS itu ada dan memang bagian dari desa tersebut. */
+  async slsSah(kode: string, desa: string) {
+    return !!(await this.orm.select({ kode: wilayah.kode }).from(wilayah).where(and(eq(wilayah.kode, kode), eq(wilayah.induk, desa), eq(wilayah.tingkat, 5))))[0]
   }
 
   // ---- templat impor (milik pembuatnya) ----
