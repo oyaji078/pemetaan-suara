@@ -4,7 +4,7 @@ import { maskHp, normalizeHp, normalizeSosmed, type SosmedKind } from "../../../
 import { can, inScope, type User } from "../../../shared/perm.ts"
 import { gagal, type Gagal } from "../../core/hasil.ts"
 import { newId } from "../../id.ts"
-import type { DesaInfo } from "../../penerima.ts"
+import type { DesaInfo } from "../../core/wilayah.ts"
 import type { BarisKontak, KunjunganRepo, SaringKontak, SaringKunjungan } from "./repo.ts"
 
 const SOSMED: SosmedKind[] = ["instagram", "facebook", "tiktok"]

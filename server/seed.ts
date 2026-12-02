@@ -1,11 +1,10 @@
 import type { Role } from "../shared/perm.ts"
 import { hashPassword } from "./auth.ts"
 import type { Db } from "./db.ts"
+import { users } from "./schema.ts"
 
 async function addUser(db: Db, id: string, nama: string, username: string, password: string, role: Role, scope: string[], mustChange: boolean) {
-  await db.run("INSERT INTO users (id, nama, username, pass_hash, role, scope, aktif, must_change) VALUES (?,?,?,?,?,?,1,?)", [
-    id, nama, username, await hashPassword(password), role, JSON.stringify(scope), mustChange ? 1 : 0,
-  ])
+  await db.orm.insert(users).values({ id, nama, username, passHash: await hashPassword(password), role, scope: JSON.stringify(scope), aktif: 1, mustChange: mustChange ? 1 : 0 })
 }
 
 /**
@@ -14,7 +13,7 @@ async function addUser(db: Db, id: string, nama: string, username: string, passw
  * Selain itu: satu superadmin dari SUPERADMIN_PASSWORD yang WAJIB mengganti sandinya saat masuk pertama, tanpa data contoh.
  */
 export async function seed(db: Db, demo = process.env.SEED_DEMO === "1") {
-  if ((await db.all("SELECT id FROM users LIMIT 1")).length) return
+  if ((await db.orm.select({ id: users.id }).from(users).limit(1)).length) return
   if (demo) {
     await addUser(db, "u1", "Super Admin", "superadmin", "super123", "superadmin", [], false)
     await addUser(db, "u2", "Admin Lombok Timur", "admin", "admin123", "admin", ["ID5203"], false)

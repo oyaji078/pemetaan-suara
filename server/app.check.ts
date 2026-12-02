@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core"
 import * as skema from "./schema.ts"
 import { createApp } from "./app.ts"
+import { PenerimaRepo } from "./modul/penerima/repo.ts"
 import { dbUji, migrate, openDb } from "./db.ts"
 import { seed } from "./seed.ts"
 
@@ -68,6 +69,10 @@ const akunPancor = (await call("GET", "/api/akun?q=pancor", kecC)).rows[0]
 assert.equal(akunPancor.terkunci, true)
 assert.equal((await call("POST", `/api/akun/${akunPancor.id}/buka-kunci`, kecC, {})).error, null)
 assert.equal((await login("desa.pancor", "pancor123")).error, null)
+// tebakan serentak tidak menyalip hitungan: tetap hanya 4 yang dijawab "salah" sebelum terkunci
+const serbu = await Promise.all(Array.from({ length: 20 }, () => login("desa.pancor", "salah")))
+assert.deepEqual([serbu.filter((r) => r.status === 401).length, serbu.filter((r) => r.status === 429).length], [4, 16])
+assert.equal((await call("POST", `/api/akun/${akunPancor.id}/buka-kunci`, kecC, {})).error, null)
 // nama pengguna yang tak ada juga dibatasi (tanpa membocorkan bahwa akunnya tak ada)
 for (let i = 0; i < 5; i++) await login("tidak.ada", "x")
 assert.equal((await login("tidak.ada", "x")).status, 429)
@@ -298,41 +303,29 @@ assert.equal(dupLain.status, 409)
 assert.equal(dupLain.id, undefined) // di wilayah lain: tak membocorkan siapa
 
 // Balapan saat menyimpan NIK yang sama tetap dikenali sebagai duplikat, tetapi kegagalan DB lain tidak boleh menyamar sebagai duplikat.
-const originalAll = db.all
-const originalRun = db.run
+const asliCari = PenerimaRepo.prototype.cariHash
+const asliTambah = PenerimaRepo.prototype.tambah
 let melewatiPemeriksaanAwal = true
-db.all = async (sql, params = []) => {
-  if (melewatiPemeriksaanAwal && sql.startsWith("SELECT id, desa, nama, deleted_at FROM penerima WHERE nik_hash = ?")) {
-    melewatiPemeriksaanAwal = false
-    return []
-  }
-  return originalAll(sql, params)
-}
-db.run = async (sql, params = []) => {
-  if (sql.startsWith("INSERT INTO penerima (")) {
-    const error = Object.assign(new Error("duplicate key"), { errno: 1062 })
-    throw error
-  }
-  return originalRun(sql, params)
+PenerimaRepo.prototype.cariHash = async function (this: PenerimaRepo, hash: string) {
+  if (melewatiPemeriksaanAwal) return (melewatiPemeriksaanAwal = false), undefined // pemeriksaan awal "tidak melihat" baris yang sudah ada
+  return asliCari.call(this, hash)
 }
 let raced: Res
 try {
-  raced = await call("POST", "/api/penerima", koor2, form({ nama: "Balapan" }))
+  raced = await call("POST", "/api/penerima", koor2, form({ nama: "Balapan" })) // ditolak oleh kunci unik MySQL yang asli
 } finally {
-  db.all = originalAll
-  db.run = originalRun
+  PenerimaRepo.prototype.cariHash = asliCari
 }
 assert.deepEqual([raced.status, raced.id], [409, p1.id])
 
-db.run = async (sql, params = []) => {
-  if (sql.startsWith("INSERT INTO penerima (")) throw new Error("storage unavailable")
-  return originalRun(sql, params)
+PenerimaRepo.prototype.tambah = async () => {
+  throw new Error("storage unavailable")
 }
 let failedSave: Res
 try {
   failedSave = await call("POST", "/api/penerima", koor2, form({ nik: "5203071506950090", nama: "Gagal simpan" }))
 } finally {
-  db.run = originalRun
+  PenerimaRepo.prototype.tambah = asliTambah
 }
 assert.deepEqual([failedSave.status, failedSave.error], [500, "Terjadi kesalahan di server. Coba lagi."])
 
@@ -421,15 +414,9 @@ const teks = await tutup.text()
 await db.run("ALTER TABLE audit_log_x RENAME TO audit_log")
 assert.equal(tutup.status, 500)
 assert.ok(!teks.includes(NIK) && !teks.includes("nik"))
-// batas 30 pembukaan per jam per pengguna
-let dibuka = 0
-let terakhir: Res = { status: 0 }
-while (dibuka < 40) {
-  terakhir = await buka(sa, p1.id)
-  if (terakhir.status === 429) break
-  dibuka++
-}
-assert.deepEqual([dibuka, terakhir.status], [30, 429])
+// batas 30 pembukaan per jam per pengguna, juga bila diminta serentak
+const ramai = await Promise.all(Array.from({ length: 40 }, () => buka(sa, p1.id)))
+assert.deepEqual([ramai.filter((r) => r.status === 200).length, ramai.filter((r) => r.status === 429).length], [30, 10])
 
 // ===================== pengamat: baca saja, nomor tersamar =====================
 const lamat = await list(amat)
@@ -842,6 +829,11 @@ assert.equal((await kirimBerkas(koor2, pb.id, "profil", JPG)).error, null)
 assert.equal((await call("GET", `/api/penerima/${pb.id}/berkas`, koor2)).rows.filter((r: any) => r.jenis === "profil").length, 1)
 for (let i = 0; i < 5; i++) assert.equal((await kirimBerkas(koor2, pb.id, "dokumen", i % 2 ? PDF : JPG)).error, null)
 assert.equal((await kirimBerkas(koor2, pb.id, "dokumen", PDF)).status, 400)
+// juga bila diunggah serentak: satu tempat kosong hanya terisi satu
+const dok = (await call("GET", `/api/penerima/${pb.id}/berkas`, koor2)).rows.find((r: any) => r.jenis === "dokumen")
+assert.equal((await call("DELETE", `/api/berkas/${dok.id}`, koor2)).error, null)
+const rebutan = await Promise.all([1, 2, 3, 4, 5].map(() => kirimBerkas(koor2, pb.id, "dokumen", PDF)))
+assert.deepEqual([rebutan.filter((r) => r.status === 200).length, rebutan.filter((r) => r.status === 400).length], [1, 4])
 assert.equal((await call("DELETE", `/api/berkas/${fk.id!}`, amat)).status, 403)
 assert.equal((await call("DELETE", `/api/berkas/${fk.id!}`, koor2)).error, null)
 assert.equal((await ambil(koor2, fk.id!)).status, 404)
@@ -886,6 +878,14 @@ assert.equal(ajAdmin.langsung, false)
 assert.equal((await call("POST", `/api/ekspor/${ajAdmin.id}/setujui`, kecC, {})).status, 404) // koordinator kecamatan tak berwenang
 assert.equal((await call("POST", `/api/ekspor/${ajAdmin.id}/setujui`, sa, {})).error, null)
 assert.equal((await call("GET", "/api/ekspor/hitung?jenis=pendukung", koor2)).batas, 5000)
+// batas unduhan tidak boleh ditembus dengan meminta serentak
+const aj4 = await ek(koor2, { jenis: "pendukung", alasan: "Pengajuan keempat untuk uji serentak" })
+await call("POST", `/api/ekspor/${aj4.id}/setujui`, admin2, {})
+const serentak = await Promise.all([1, 2, 3, 4, 5].map(() => call("GET", `/api/ekspor/${aj4.id}/data`, koor2)))
+assert.equal(serentak.filter((r) => r.status === 200).length, 2)
+// batas 5 pengajuan per hari juga: sudah 4, jadi dari 6 serentak hanya 1 yang diterima
+const banyak = await Promise.all(Array.from({ length: 6 }, () => ek(koor2, { jenis: "pendukung", alasan: "Uji pengajuan serentak berkali-kali" })))
+assert.deepEqual([banyak.filter((r) => r.status === 200).length, banyak.filter((r) => r.status === 429).length], [1, 5])
 
 // header keamanan + health
 const hres = await app.request("/api/health")
