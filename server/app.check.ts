@@ -1,5 +1,8 @@
 // Cek aturan izin dan aksi lewat API: node server/app.check.ts   (MySQL database uji, data demo; `pnpm db:up` dulu)
 import assert from "node:assert/strict"
+import { readdirSync, readFileSync } from "node:fs"
+import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core"
+import * as skema from "./schema.ts"
 import { createApp } from "./app.ts"
 import { dbUji, migrate, openDb } from "./db.ts"
 import { seed } from "./seed.ts"
@@ -566,6 +569,25 @@ assert.equal(rp.perJenjang.SMA, (await list(admin2, "?verifikasi=ok&jenjang=SMA"
 assert.equal(Object.values(rp.perStatus as Record<string, number>).reduce((a, b) => a + b, 0), rp.total)
 assert.equal((await call("GET", "/api/ringkas/penerima", tengah2)).total, 1) // admin kabupaten lain: Dewi (kiriman dari Lombok Timur) langsung dihitung di wilayahnya
 assert.equal((await call("GET", "/api/ringkas/penerima")).status, 401)
+
+// tulisan beruntun satu transaksi: bila tautan penerima gagal, kunjungan dan kontak barunya tidak tersimpan setengah
+const hitungKv = async () => [(await call("GET", "/api/kunjungan?limit=1", sa)).total, (await call("GET", "/api/kontak?limit=1", sa)).total]
+const sebelumGagal = await hitungKv()
+await db.run("ALTER TABLE kunjungan_penerima RENAME TO kunjungan_penerima_x")
+const setengah = await call("POST", "/api/kunjungan", koor2, kv({ tanggal: "2026-11-24", kontak: { ...kontakBaru, nama: "Kontak Gagal" } }))
+await db.run("ALTER TABLE kunjungan_penerima_x RENAME TO kunjungan_penerima")
+assert.equal(setengah.status, 500)
+assert.deepEqual(await hitungKv(), sebelumGagal)
+
+// skema Drizzle harus sama dengan kolom asli
+for (const t of Object.values(skema)) {
+  const cfg = getTableConfig(t as MySqlTable)
+  const asli = await db.all("SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?", [cfg.name])
+  assert.deepEqual(cfg.columns.map((x) => x.name).sort(), asli.map((r) => r.c).sort(), cfg.name)
+}
+// lapisan: hanya repo (dan core) yang menyentuh Drizzle
+for (const f of readdirSync(new URL("./modul", import.meta.url), { recursive: true }) as string[])
+  if (/(routes|service)\.ts$/.test(f)) assert.ok(!readFileSync(new URL("./modul/" + f.replaceAll("\\", "/"), import.meta.url), "utf8").includes("drizzle-orm"), f)
 
 // pengamat melihat kontak dengan nomor tersamar
 const hpAhmad = async (cookie: string) => (await call("GET", `/api/kontak?desa=${PANCOR}`, cookie)).rows.find((r: any) => r.nama === "Pak Ahmad").hp
