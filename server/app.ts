@@ -34,10 +34,10 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   const desa = new Map<string, DesaInfo>(desaList.map((d) => [d.code, { kec: d.kec, kab: d.kab, name: d.name, kecName: d.kecName, kabName: d.kabName }]))
   const app = new Hono()
   const audit = makeAudit(db.orm)
-  const sesi = new SesiService(new SesiRepo(db.orm))
-  const actor = pembacaSesi(sesi)
   const nik = nikCrypto(nikKey)
-  const penerima = new PenerimaService(new PenerimaRepo(db.orm), nik, desa)
+  const sesi = new SesiService(new SesiRepo(db.orm, nik))
+  const actor = pembacaSesi(sesi)
+  const penerima = new PenerimaService(new PenerimaRepo(db.orm, nik), nik, desa)
 
   // Header keamanan untuk semua jawaban. CSP: skrip hanya dari sendiri; gambar/ubin peta dari OpenStreetMap; OCR di browser memakai worker blob + wasm.
   const prod = process.env.NODE_ENV === "production"
@@ -79,9 +79,9 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   mountPenerima(app, { svc: penerima, actor, audit })
   mountBerkas(app, { db, actor, nik, audit })
   mountEkspor(app, { db, actor, nik, audit, desa })
-  mountKunjungan(app, { db, actor, desa, audit })
+  mountKunjungan(app, { db, actor, desa, audit, nik })
   mountOcr(app, { actor, apiKey: anthropicKey, model: ocrModel, fetch: doFetch })
-  mountAkun(app, { db, actor, desa, audit })
+  mountAkun(app, { db, actor, desa, audit, nik })
   mountLog(app, { db, actor })
   return app
 }

@@ -1,23 +1,27 @@
 import { and, desc, eq, gt, like, lt, ne } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
+import type { NikCrypto } from "../../core/nikcrypto.ts"
 import * as skema from "../../core/schema.ts"
 import { sessions, users } from "../../core/schema.ts"
 
 export class SesiRepo {
   orm: MySql2Database<typeof skema>
-  constructor(orm: MySql2Database<typeof skema>) {
+  kunci: NikCrypto
+  constructor(orm: MySql2Database<typeof skema>, kunci: NikCrypto) {
     this.orm = orm
+    this.kunci = kunci
   }
 
   /** Pengguna aktif pemilik sesi yang belum habis, beserta waktu terakhir sesi dipakai. */
   async penggunaDariToken(tokenHash: string, sekarang: number) {
-    return (
+    const r = (
       await this.orm
         .select({ user: users, terakhir: sessions.lastSeen })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, sekarang), eq(users.aktif, 1)))
     )[0]
+    return r && { ...r, user: { ...r.user, hp: this.kunci.buka(r.user.hp) } }
   }
   async sentuh(tokenHash: string, sekarang: number) {
     await this.orm.update(sessions).set({ lastSeen: sekarang }).where(eq(sessions.tokenHash, tokenHash))

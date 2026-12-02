@@ -6,7 +6,7 @@ import { migrate, openDb } from "./core/db.ts"
 import { seed } from "./seed.ts"
 
 const db = await openDb()
-await migrate(db)
+await migrate(db, { nikKey: process.env.NIK_KEY })
 await seed(db)
 
 const app = createApp(db, { nikKey: process.env.NIK_KEY ?? "", anthropicKey: process.env.ANTHROPIC_API_KEY || undefined, ocrModel: process.env.OCR_MODEL || undefined })

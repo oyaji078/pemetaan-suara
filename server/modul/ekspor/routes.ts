@@ -11,7 +11,7 @@ import { EksporService } from "./service.ts"
 type Deps = { db: Db; actor: (c: Context) => Promise<User | null>; nik: NikCrypto; audit: Audit; desa: Map<string, DesaInfo> }
 
 export function mountEkspor(app: Hono, { db, actor, nik, audit, desa }: Deps) {
-  const svc = new EksporService(new EksporRepo(db.orm), nik, desa)
+  const svc = new EksporService(new EksporRepo(db.orm, nik), nik, desa)
   const tolak = (c: Context, g: Gagal) => c.json({ error: g.error, ...(g.status === 429 ? { kode: "batas" } : {}) }, g.status)
   const body = async (c: Context) => (await c.req.json().catch(() => ({}))) ?? {}
   const masukDulu = (f: (c: Context, me: User) => Promise<Response>) => async (c: Context) => {

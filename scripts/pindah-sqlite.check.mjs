@@ -5,12 +5,14 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { dbUji, openDb } from "../server/core/db.ts"
+import { nikCrypto } from "../server/core/nikcrypto.ts"
 import { STEPS } from "../server/core/migrate.ts"
 import { pindah } from "./pindah-sqlite.mjs"
 
 const url = process.env.TEST_DATABASE_URL ?? "mysql://root:ujicoba@127.0.0.1:3318/suarapeta_test"
 assert.ok(dbUji(url), "Cek ini menghapus tabel: nama database wajib berakhiran _test.")
 const db = await openDb(url)
+const KEY = "test-key-test-key-test-key-test-key-0123"
 const kosongkan = async () => {
   for (const r of await db.all("SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE()")) await db.run(`DROP TABLE IF EXISTS \`${r.t}\``)
 }
@@ -32,23 +34,25 @@ function sumber(nama, namaUser, versi = 7) {
 try {
   await kosongkan()
   const file = sumber("baik.sqlite", "Budi")
-  assert.deepEqual(await pindah(file, url), { users: 1, berkas: 1 }) // tabel kosong tidak dilaporkan
-  assert.deepEqual([...(await db.all("SELECT data FROM berkas"))[0].data], [0, 255, 16, 0])
-  await assert.rejects(pindah(file, url), /tidak kosong/)
+  await assert.rejects(pindah(file, url), /NIK_KEY/) // tanpa kunci tidak ada yang disalin
+  assert.deepEqual(await pindah(file, url, KEY), { users: 1, berkas: 1 }) // tabel kosong tidak dilaporkan
+  // foto profil salinan ikut dienkripsi oleh langkah sesudah versi 7, dan isinya utuh
+  assert.deepEqual([...nikCrypto(KEY).decryptBytes((await db.all("SELECT data FROM berkas"))[0].data)], [0, 255, 16, 0])
+  await assert.rejects(pindah(file, url, KEY), /tidak kosong/)
   assert.equal(Number((await db.all("SELECT COUNT(*) AS n FROM users"))[0].n), 1)
   // setelah disalin, tujuan dimigrasi sampai versi terbaru (langkah yang mengubah data ikut mengenai baris salinan)
   const versiKini = async () => Number((await db.all("SELECT MAX(v) AS v FROM schema_version"))[0].v)
   assert.equal(await versiKini(), STEPS.at(-1).v)
   // tujuan kosong tapi sudah lebih baru ditolak: baris salinan tidak akan pernah melewati langkah yang sudah lewat
   for (const t of ["users", "berkas"]) await db.run(`DELETE FROM ${t}`)
-  await assert.rejects(pindah(file, url), /lebih baru/)
+  await assert.rejects(pindah(file, url, KEY), /lebih baru/)
 
   await kosongkan()
-  await assert.rejects(pindah(sumber("panjang.sqlite", "x".repeat(200)), url), /users/) // kolom VARCHAR(120)
+  await assert.rejects(pindah(sumber("panjang.sqlite", "x".repeat(200)), url, KEY), /users/) // kolom VARCHAR(120)
   for (const t of ["users", "berkas"]) assert.equal(Number((await db.all(`SELECT COUNT(*) AS n FROM ${t}`))[0].n), 0) // dibatalkan seluruhnya
 
-  await assert.rejects(pindah(sumber("lama.sqlite", "Budi", 5), url), /versi/)
-  await assert.rejects(pindah(join(dir, "tidak-ada.sqlite"), url))
+  await assert.rejects(pindah(sumber("lama.sqlite", "Budi", 5), url, KEY), /versi/)
+  await assert.rejects(pindah(join(dir, "tidak-ada.sqlite"), url, KEY))
 } finally {
   await kosongkan()
   await db.close()

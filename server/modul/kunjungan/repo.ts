@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gte, inArray, like, lte, max, or } from "dri
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import type { User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
+import type { NikCrypto } from "../../core/nikcrypto.ts"
 import * as skema from "../../core/schema.ts"
 import { kontakWilayah as kontak, kunjungan, kunjunganPenerima as tautanPenerima, penerima } from "../../core/schema.ts"
 
@@ -15,11 +16,19 @@ export type SaringKunjungan = { dari?: string; sampai?: string; desa?: string; k
 
 export class KunjunganRepo {
   orm: MySql2Database<typeof skema>
-  constructor(orm: MySql2Database<typeof skema>) {
+  kunci: NikCrypto
+  constructor(orm: MySql2Database<typeof skema>, kunci: NikCrypto) {
     this.orm = orm
+    this.kunci = kunci
   }
 
-  // ---- kontak ----
+  // ---- kontak (nomor HP tersandi) ----
+  private buka(r: BarisKontak): BarisKontak {
+    return { ...r, hp: this.kunci.buka(r.hp) }
+  }
+  private segel<T extends { hp: string }>(r: T): T {
+    return { ...r, hp: this.kunci.segel(r.hp) }
+  }
   async daftarKontak(me: User, f: SaringKontak, limit: number, offset: number) {
     const syarat = and(
       dalamWilayah(me, kontak.desa),
@@ -30,19 +39,20 @@ export class KunjunganRepo {
     )
     const [{ n }] = await this.orm.select({ n: count() }).from(kontak).where(syarat)
     const rows = await this.orm.select().from(kontak).where(syarat).orderBy(asc(kontak.nama)).limit(limit).offset(offset)
-    return { total: n, rows }
+    return { total: n, rows: rows.map((r) => this.buka(r)) }
   }
   async kontakById(id: string) {
-    return (await this.orm.select().from(kontak).where(eq(kontak.id, id)))[0]
+    const r = (await this.orm.select().from(kontak).where(eq(kontak.id, id)))[0]
+    return r && this.buka(r)
   }
   async kontakByIds(ids: string[]) {
-    return ids.length ? this.orm.select().from(kontak).where(inArray(kontak.id, ids)) : []
+    return ids.length ? (await this.orm.select().from(kontak).where(inArray(kontak.id, ids))).map((r) => this.buka(r)) : []
   }
   async tambahKontak(baris: typeof kontak.$inferInsert) {
-    await this.orm.insert(kontak).values(baris)
+    await this.orm.insert(kontak).values(this.segel(baris))
   }
   async ubahKontak(id: string, isi: IsiKontak) {
-    await this.orm.update(kontak).set(isi).where(eq(kontak.id, id))
+    await this.orm.update(kontak).set(this.segel(isi)).where(eq(kontak.id, id))
   }
   /** Kunjungan yang memakainya hanya kehilangan tautan kontak. */
   async hapusKontak(id: string) {
@@ -62,7 +72,7 @@ export class KunjunganRepo {
   /** Kunjungan, kontak barunya, dan tautan penerima ditulis sekaligus atau tidak sama sekali. */
   async simpan(id: string, isi: IsiKunjungan, penerimaIds: string[], pembuat: { id: string; nama: string } | null, kontakBaru: typeof kontak.$inferInsert | null) {
     await this.orm.transaction(async (tx) => {
-      if (kontakBaru) await tx.insert(kontak).values(kontakBaru)
+      if (kontakBaru) await tx.insert(kontak).values(this.segel(kontakBaru))
       if (pembuat) await tx.insert(kunjungan).values({ ...isi, id, dibuatOleh: pembuat.id, dibuatNama: pembuat.nama })
       else await tx.update(kunjungan).set(isi).where(eq(kunjungan.id, id))
       await tx.delete(tautanPenerima).where(eq(tautanPenerima.kunjunganId, id))

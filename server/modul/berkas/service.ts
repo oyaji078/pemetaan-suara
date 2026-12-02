@@ -65,7 +65,7 @@ export class BerkasService {
       await this.repo.tambah(
         {
           id, penerimaId: p.id, jenis, namaAsli: nama.replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 80) || `${jenis}.${tipe.ext}`, mime: tipe.mime, bytes: buf.length,
-          sha256: createHash("sha256").update(buf).digest("hex"), data: SENSITIF.has(jenis) ? this.nik.encryptBytes(buf) : buf, dibuatOleh: me.id, dibuatPada: new Date().toISOString(),
+          sha256: createHash("sha256").update(buf).digest("hex"), data: this.nik.encryptBytes(buf), dibuatOleh: me.id, dibuatPada: new Date().toISOString(),
         },
         jenis !== "dokumen", // satu per jenis: yang baru menggantikan
       )
@@ -80,7 +80,7 @@ export class BerkasService {
     if (!r || !p || !bolehLihat(me, r.jenis, p)) return gagal("Berkas tidak ditemukan.", 404)
     const sensitif = SENSITIF.has(r.jenis)
     const raw = Buffer.from(r.data)
-    return { id: r.id, desa: p.desa, jenis: r.jenis, mime: r.mime, nama: r.namaAsli, sensitif, isi: sensitif ? this.nik.decryptBytes(raw) : raw }
+    return { id: r.id, desa: p.desa, jenis: r.jenis, mime: r.mime, nama: r.namaAsli, sensitif, isi: this.nik.decryptBytes(raw) }
   }
 
   async hapus(me: User, id: string): Promise<Gagal | { id: string; desa: string; jenis: string }> {

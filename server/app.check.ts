@@ -16,10 +16,10 @@ assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_test"), true)
 assert.ok(dbUji(url), "Cek ini menghapus tabel: nama database wajib berakhiran _test.")
 const db = await openDb(url)
 for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
-await migrate(db)
-await migrate(db) // aman diulang
-await seed(db, true)
 const NIK_KEY = "test-key-test-key-test-key-test-key-0123"
+await migrate(db, { nikKey: NIK_KEY })
+await migrate(db, { nikKey: NIK_KEY }) // aman diulang
+await seed(db, true)
 const app = createApp(db, { nikKey: NIK_KEY })
 
 const PANCOR = "ID5203070009"
@@ -575,7 +575,7 @@ for (const t of Object.values(skema)) {
 // indeks untuk saringan yang dipakai setiap daftar
 const indeks = new Set((await db.all("SELECT index_name AS i FROM information_schema.statistics WHERE table_schema = DATABASE()")).map((r) => r.i))
 for (const i of ["i_penerima_desa", "i_penerima_kec", "i_penerima_kab", "i_penerima_jenis", "i_penerima_updated", "i_audit_ts", "i_audit_user", "i_berkas_penerima", "i_riwayat_penerima"]) assert.ok(indeks.has(i), `indeks ${i} tidak ada`)
-await migrate(db) // aman diulang
+await migrate(db, { nikKey: NIK_KEY }) // aman diulang
 // lapisan: hanya repo (dan core) yang menyentuh Drizzle
 for (const f of readdirSync(new URL("./modul", import.meta.url), { recursive: true }) as string[])
   if (/(routes|service)\.ts$/.test(f)) assert.ok(!readFileSync(new URL("./modul/" + f.replaceAll("\\", "/"), import.meta.url), "utf8").includes("drizzle-orm"), f)
@@ -815,7 +815,8 @@ assert.equal(fk.error, null)
 const barisKtp = (await db.all("SELECT jenis, data FROM berkas WHERE id = ?", [fk.id]))[0]
 assert.ok(!Buffer.from(barisKtp.data).includes(Buffer.from("JFIF-contoh-foto-ktp-rahasia")))
 const profilDb = (await db.all("SELECT data FROM berkas WHERE id = ?", [fp.id!]))[0]
-assert.ok(Buffer.from(profilDb.data).equals(JPG)) // foto profil tidak dienkripsi
+assert.ok(!Buffer.from(profilDb.data).includes(Buffer.from("JFIF-contoh-foto-ktp-rahasia"))) // foto profil juga terenkripsi
+assert.ok(Buffer.from(await (await ambil(koor2, fp.id!)).arrayBuffer()).equals(JPG)) // dan disajikan utuh
 // penyajian
 const r1 = await ambil(koor2, fk.id!)
 assert.deepEqual([r1.status, r1.headers.get("cache-control"), r1.headers.get("x-content-type-options"), r1.headers.get("content-type")], [200, "private, no-store", "nosniff", "image/jpeg"])
@@ -841,6 +842,37 @@ assert.deepEqual([rebutan.filter((r) => r.status === 200).length, rebutan.filter
 assert.equal((await call("DELETE", `/api/berkas/${fk.id!}`, amat)).status, 403)
 assert.equal((await call("DELETE", `/api/berkas/${fk.id!}`, koor2)).error, null)
 assert.equal((await ambil(koor2, fk.id!)).status, 404)
+
+// ===================== data pribadi tidak terbaca di database =====================
+const rahasia = { alamat: "Jalan Rahasia Nomor 77", hp: "081299887766", hpWali: "081355443322", email: "rahasia@contoh.id", lat: -8.65231, lng: 116.53219 }
+const pr = await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970088", nama: "Orang Rahasia", ...rahasia }))
+assert.equal(pr.error, null)
+const mentah = (await db.all("SELECT * FROM penerima WHERE id = ?", [pr.id]))[0]
+for (const v of ["Jalan Rahasia", "81299887766", "81355443322", "rahasia@contoh", "-8.65231", "116.53219", "1997-08-17"]) assert.ok(!JSON.stringify(mentah).includes(v), v)
+for (const k of ["alamat", "hp", "hp_wali", "email", "tgl_lahir", "lat", "lng"]) assert.ok(String(mentah[k]).startsWith("v1:"), k)
+const buka1 = await call("GET", `/api/penerima/${pr.id}`, koor2)
+assert.deepEqual([buka1.alamat, buka1.hp, buka1.hpWali, buka1.email, buka1.lat, buka1.lng, buka1.lahir], [...Object.values(rahasia), "1997-08-17"])
+// "orang mirip" tetap dikenali lewat sidik tanggal lahir
+const kembar = await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970089", nama: "orang rahasia" }))
+assert.deepEqual([kembar.status, kembar.mirip, kembar.id], [409, true, pr.id])
+// riwayat tidak menyimpan nilai alamat
+assert.equal((await call("PUT", `/api/penerima/${pr.id}`, koor2, form({ nik: "5203071708970088", nama: "Orang Rahasia", ...rahasia, alamat: "Jalan Rahasia Baru 8" }))).error, null)
+const jejakPr = (await call("GET", `/api/penerima/${pr.id}/riwayat`, koor2)).rows
+assert.deepEqual(jejakPr.filter((r: any) => r.kolom === "alamat").map((r: any) => [r.lama, r.baru]), [["", ""]])
+assert.ok(!JSON.stringify(jejakPr).includes("Jalan Rahasia"))
+// ekspor berizin tetap berisi teks asli
+const eks = await call("POST", "/api/ekspor", sa, { jenis: "beasiswa", alasan: "Uji isi ekspor data tersandi", pii: true })
+const barisEks = eks.rows.find((r: any[]) => r[eks.kolom.indexOf("Nama")] === "Orang Rahasia")
+assert.deepEqual(["Tanggal lahir", "No. HP", "Alamat", "HP wali"].map((n) => barisEks[eks.kolom.indexOf(n)]), ["1997-08-17", rahasia.hp, "Jalan Rahasia Baru 8", rahasia.hpWali])
+// kontak desa dan akun
+const kr = await call("POST", "/api/kontak", koor2, { desa: PANCOR, nama: "Kontak Rahasia", jabatan: "RT", hp: "081200011122", sosmed: {} })
+assert.ok(String((await db.all("SELECT hp FROM kontak_wilayah WHERE id = ?", [kr.id]))[0].hp).startsWith("v1:"))
+assert.equal((await call("GET", "/api/kontak?q=Kontak%20Rahasia", koor2)).rows[0].hp, "081200011122")
+const akunKec = (await call("GET", "/api/akun?q=selong", sa)).rows.find((r: any) => r.username === "kec.selong")
+assert.equal((await call("PUT", `/api/akun/${akunKec.id}`, sa, { hp: "081200033344" })).error, null)
+assert.ok(String((await db.all("SELECT hp FROM users WHERE id = ?", [akunKec.id]))[0].hp).startsWith("v1:"))
+assert.equal((await call("GET", "/api/akun?q=selong", sa)).rows.find((r: any) => r.id === akunKec.id).hp, "081200033344")
+assert.equal((await boot(kecC)).user.hp, "081200033344")
 
 // ===================== ekspor terkendali =====================
 const ek = (cookie: string | undefined, body: unknown) => call("POST", "/api/ekspor", cookie, body)

@@ -6,17 +6,20 @@ import { DatabaseSync } from "node:sqlite"
 import { fileURLToPath } from "node:url"
 import mysql from "mysql2/promise"
 import { migrate, openDb } from "../server/core/db.ts"
+import { nikCrypto } from "../server/core/nikcrypto.ts"
 
 // Tujuan dimigrasi sampai versi sumber, baris disalin, lalu langkah sesudahnya dijalankan atas baris salinan.
 const VERSI_SUMBER = 7
 
-export async function pindah(berkasSqlite, url) {
+export async function pindah(berkasSqlite, url, nikKey) {
+  if (!nikKey) throw new Error("NIK_KEY wajib: data yang disalin langsung disandikan.")
+  nikCrypto(nikKey) // gagal di sini bila kuncinya tidak layak, sebelum apa pun disalin
   const asal = new DatabaseSync(berkasSqlite, { readOnly: true })
   try {
     const versi = asal.prepare("SELECT MAX(v) AS v FROM schema_version").get().v
     if (versi !== VERSI_SUMBER) throw new Error(`Skema sumber versi ${versi}; yang bisa dipindah hanya versi ${VERSI_SUMBER}.`)
     const db = await openDb(url)
-    await migrate(db, VERSI_SUMBER)
+    await migrate(db, { sampai: VERSI_SUMBER })
     await db.close()
 
     const conn = await mysql.createConnection(url)
@@ -51,7 +54,7 @@ export async function pindah(berkasSqlite, url) {
       await conn.commit()
       const lanjut = await openDb(url)
       try {
-        await migrate(lanjut)
+        await migrate(lanjut, { nikKey })
       } finally {
         await lanjut.close()
       }
@@ -74,7 +77,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     process.exit(1)
   }
   try {
-    console.table(await pindah(file, process.env.DATABASE_URL))
+    console.table(await pindah(file, process.env.DATABASE_URL, process.env.NIK_KEY))
     console.log("Selesai. Berkas SQLite lama tidak diubah dan masih berisi data: hapus sendiri bila sudah yakin.")
   } catch (e) {
     console.error(e.message)

@@ -4,10 +4,12 @@ import type { MySqlColumn } from "drizzle-orm/mysql-core"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import type { User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
+import type { NikCrypto } from "../../core/nikcrypto.ts"
+import { bukaPenerima, segelPenerima, type BarisPenerima, type IsiPenerima } from "../../core/penerima-sandi.ts"
 import * as skema from "../../core/schema.ts"
 import { auditLog, berkas, formatImpor, kunjunganPenerima, penerima, penerimaRiwayat, programBeasiswa } from "../../core/schema.ts"
 
-export type BarisPenerima = typeof penerima.$inferSelect
+export type { BarisPenerima }
 export type BarisDenganFoto = BarisPenerima & { fotoId: string | null }
 export type SaringPenerima = {
   jenis: string; luar?: boolean; sampah?: boolean; kurang?: boolean; kab?: string; kec?: string; desa?: string; jenjang?: string; status?: string; verifikasi?: string
@@ -19,12 +21,15 @@ const denganFoto = { ...getTableColumns(penerima), fotoId: sql<string | null>`(S
 
 export class PenerimaRepo {
   orm: MySql2Database<typeof skema>
-  constructor(orm: MySql2Database<typeof skema>) {
+  kunci: NikCrypto
+  constructor(orm: MySql2Database<typeof skema>, kunci: NikCrypto) {
     this.orm = orm
+    this.kunci = kunci
   }
 
   async byId(id: string): Promise<BarisDenganFoto | undefined> {
-    return (await this.orm.select(denganFoto).from(penerima).where(eq(penerima.id, id)))[0]
+    const r = (await this.orm.select(denganFoto).from(penerima).where(eq(penerima.id, id)))[0]
+    return r && bukaPenerima(this.kunci, r)
   }
   async cariHash(hash: string): Promise<{ id: string; desa: string; nama: string; deletedAt: string } | undefined> {
     return (await this.orm.select({ id: penerima.id, desa: penerima.desa, nama: penerima.nama, deletedAt: penerima.deletedAt }).from(penerima).where(eq(penerima.nikHash, hash)))[0]
@@ -35,21 +40,21 @@ export class PenerimaRepo {
       await this.orm
         .select({ id: penerima.id, desa: penerima.desa, nama: penerima.nama })
         .from(penerima)
-        .where(and(eq(penerima.jenis, jenis), eq(penerima.tglLahir, tglLahir), sql`LOWER(${penerima.nama}) = ${nama}`, eq(penerima.deletedAt, ""), ne(penerima.id, kecuali)))
+        .where(and(eq(penerima.jenis, jenis), eq(penerima.lahirSidik, this.kunci.sidik(tglLahir)), sql`LOWER(${penerima.nama}) = ${nama}`, eq(penerima.deletedAt, ""), ne(penerima.id, kecuali)))
     )[0]
   }
-  async tambah(baris: typeof penerima.$inferInsert) {
-    await this.orm.insert(penerima).values(baris)
+  async tambah(baris: IsiPenerima) {
+    await this.orm.insert(penerima).values(segelPenerima(this.kunci, baris) as typeof penerima.$inferInsert)
   }
   /** Perubahan data dan catatan riwayatnya ditulis sekaligus atau tidak sama sekali. */
-  async ubahDenganRiwayat(id: string, isi: Partial<typeof penerima.$inferInsert>, riwayat: (typeof penerimaRiwayat.$inferInsert)[]) {
+  async ubahDenganRiwayat(id: string, isi: Partial<IsiPenerima>, riwayat: (typeof penerimaRiwayat.$inferInsert)[]) {
     await this.orm.transaction(async (tx) => {
-      await tx.update(penerima).set(isi).where(eq(penerima.id, id))
+      await tx.update(penerima).set(segelPenerima(this.kunci, isi)).where(eq(penerima.id, id))
       if (riwayat.length) await tx.insert(penerimaRiwayat).values(riwayat)
     })
   }
-  async ubah(id: string, isi: Partial<typeof penerima.$inferInsert>) {
-    await this.orm.update(penerima).set(isi).where(eq(penerima.id, id))
+  async ubah(id: string, isi: Partial<IsiPenerima>) {
+    await this.orm.update(penerima).set(segelPenerima(this.kunci, isi)).where(eq(penerima.id, id))
   }
   riwayat(penerimaId: string) {
     return this.orm.select().from(penerimaRiwayat).where(eq(penerimaRiwayat.penerimaId, penerimaId)).orderBy(desc(penerimaRiwayat.ts), asc(penerimaRiwayat.id)).limit(200)
@@ -76,9 +81,9 @@ export class PenerimaRepo {
       f.q ? or(like(penerima.nama, `%${f.q}%`), like(penerima.sekolah, `%${f.q}%`)) : undefined,
     )
     const [{ n }] = await this.orm.select({ n: count() }).from(penerima).where(syarat)
-    const rows: BarisDenganFoto[] = await this.orm.select(denganFoto).from(penerima).where(syarat)
+    const rows = await this.orm.select(denganFoto).from(penerima).where(syarat)
       .orderBy(desc(f.sampah ? penerima.deletedAt : penerima.updatedAt), asc(penerima.id)).limit(limit).offset(offset)
-    return { total: n, rows }
+    return { total: n, rows: rows.map((r): BarisDenganFoto => bukaPenerima(this.kunci, r)) }
   }
 
   /** Jumlah pembukaan NIK/KK oleh satu akun sejak `sejak` (dari log audit). */
@@ -92,8 +97,9 @@ export class PenerimaRepo {
   async hitungPer(me: User, jenis: string, kolom: "jenjang" | "status") {
     return this.orm.select({ k: penerima[kolom], n: count() }).from(penerima).where(and(this.sah(me, jenis), eq(penerima.verifikasi, "ok"))).groupBy(penerima[kolom])
   }
-  statistik(me: User, jenis: string) {
-    return this.orm.select({ tglLahir: penerima.tglLahir, jk: penerima.jk, desa: penerima.desa, rt: penerima.rt, createdAt: penerima.createdAt }).from(penerima).where(this.sah(me, jenis))
+  async statistik(me: User, jenis: string) {
+    const rows = await this.orm.select({ tglLahir: penerima.tglLahir, jk: penerima.jk, desa: penerima.desa, rt: penerima.rt, createdAt: penerima.createdAt }).from(penerima).where(this.sah(me, jenis))
+    return rows.map((r) => ({ ...r, tglLahir: this.kunci.buka(r.tglLahir) }))
   }
   /** Hitungan pendukung/relawan sah per desa (warna peta). */
   orangPerDesa(me: User) {

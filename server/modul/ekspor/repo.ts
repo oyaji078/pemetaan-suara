@@ -2,6 +2,8 @@ import { and, asc, count, desc, eq, gt, lt, sql } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import type { User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
+import type { NikCrypto } from "../../core/nikcrypto.ts"
+import { bukaPenerima } from "../../core/penerima-sandi.ts"
 import * as skema from "../../core/schema.ts"
 import { ekspor, penerima, users } from "../../core/schema.ts"
 
@@ -9,15 +11,18 @@ export type BarisEkspor = typeof ekspor.$inferSelect
 
 export class EksporRepo {
   orm: MySql2Database<typeof skema>
-  constructor(orm: MySql2Database<typeof skema>) {
+  kunci: NikCrypto
+  constructor(orm: MySql2Database<typeof skema>, kunci: NikCrypto) {
     this.orm = orm
+    this.kunci = kunci
   }
 
   private milik(pemohon: User, jenis: string) {
     return and(dalamWilayah(pemohon, penerima.desa), eq(penerima.jenis, jenis), eq(penerima.deletedAt, ""))
   }
-  orang(pemohon: User, jenis: string) {
-    return this.orm.select().from(penerima).where(this.milik(pemohon, jenis)).orderBy(asc(penerima.nama))
+  async orang(pemohon: User, jenis: string) {
+    const rows = await this.orm.select().from(penerima).where(this.milik(pemohon, jenis)).orderBy(asc(penerima.nama))
+    return rows.map((r) => bukaPenerima(this.kunci, r))
   }
   async jumlahOrang(pemohon: User, jenis: string) {
     return (await this.orm.select({ n: count() }).from(penerima).where(this.milik(pemohon, jenis)))[0].n
