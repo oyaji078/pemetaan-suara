@@ -23,8 +23,8 @@ const MAX: Record<string, [number, string]> = {
 
 function isUniqueConstraintError(error: unknown) {
   if (!(error instanceof Error)) return false
-  const dbError = error as Error & { code?: unknown; errno?: unknown; errcode?: unknown }
-  return dbError.code === "ER_DUP_ENTRY" || dbError.errno === 1062 || dbError.errcode === 1555 || dbError.errcode === 2067
+  const dbError = error as Error & { code?: unknown; errno?: unknown }
+  return dbError.code === "ER_DUP_ENTRY" || dbError.errno === 1062
 }
 
 // Kolom yang dicatat di riwayat. Yang berisi data pribadi (HP, email, koordinat) hanya dicatat "diubah", tanpa nilainya.

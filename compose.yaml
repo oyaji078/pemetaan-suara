@@ -1,0 +1,27 @@
+# MySQL untuk pengembangan dan uji. HANYA lokal: sandi ini bukan untuk produksi.
+#   docker compose up -d --wait     (atau: pnpm db:up)
+name: suarapeta
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3318:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ujicoba
+      MYSQL_DATABASE: suarapeta_dev
+    volumes:
+      - data:/var/lib/mysql
+    configs:
+      - source: buat_uji
+        target: /docker-entrypoint-initdb.d/uji.sql
+    healthcheck:
+      # lewat TCP: saat inisialisasi MySQL belum mendengarkan di jaringan, jadi tidak lolos terlalu dini
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-pujicoba"]
+      interval: 2s
+      retries: 60
+volumes:
+  data:
+configs:
+  buat_uji:
+    content: CREATE DATABASE IF NOT EXISTS suarapeta_test;

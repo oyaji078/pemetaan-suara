@@ -3,7 +3,7 @@ import { max } from "drizzle-orm"
 import { schemaVersion } from "./schema.ts"
 
 // Migrasi berversi. Tiap langkah dijalankan SEKALI (dicatat di schema_version) dan aman diulang bila terputus di tengah.
-// SQL dibatasi ke subset yang sama untuk SQLite dan MySQL (ADD COLUMN satu per satu, tanpa DEFAULT pada TEXT).
+// DDL SQL mentah untuk MySQL/MariaDB (ADD COLUMN satu per satu, tanpa DEFAULT pada TEXT).
 const now = () => new Date().toISOString()
 
 /** ADD COLUMN yang tidak gagal bila kolomnya sudah ada (langkah terputus lalu diulang). */
@@ -24,7 +24,7 @@ const BASE = [
     token_hash CHAR(64) PRIMARY KEY, user_id VARCHAR(40) NOT NULL, expires_at BIGINT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS votes (
     desa VARCHAR(20) PRIMARY KEY, kk INT NOT NULL, votes INT NOT NULL, by_name VARCHAR(120) NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
-  // shortcut: belum ada indeks selain PK/UNIQUE (sintaks indeks beda antara MySQL dan SQLite); tambah indeks desa/updated_at bila > ±50 ribu baris.
+  // shortcut: belum ada indeks selain PK/UNIQUE; ditambahkan di rencana tahap 1b.
   `CREATE TABLE IF NOT EXISTS penerima (
     id VARCHAR(40) PRIMARY KEY, nik_enc TEXT NOT NULL, nik_hash CHAR(64) NOT NULL UNIQUE, nik_mask VARCHAR(20) NOT NULL,
     nama VARCHAR(120) NOT NULL, jk CHAR(1) NOT NULL, tgl_lahir CHAR(10) NOT NULL,
@@ -135,9 +135,7 @@ export const STEPS: Step[] = [
 
 export async function migrate(db: Db) {
   await db.run("CREATE TABLE IF NOT EXISTS schema_version (v INT PRIMARY KEY, applied_at VARCHAR(30) NOT NULL)")
-  const cur = db.orm
-    ? Number((await db.orm.select({ v: max(schemaVersion.v) }).from(schemaVersion))[0]?.v ?? 0)
-    : Number((await db.all("SELECT MAX(v) AS v FROM schema_version"))[0]?.v ?? 0)
+  const cur = Number((await db.orm.select({ v: max(schemaVersion.v) }).from(schemaVersion))[0]?.v ?? 0)
   for (const s of STEPS)
     if (s.v > cur) {
       await s.run(db)

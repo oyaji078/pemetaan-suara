@@ -1,13 +1,17 @@
-// Cek aturan izin dan aksi lewat API: node server/app.check.ts   (SQLite di memori, data demo)
+// Cek aturan izin dan aksi lewat API: node server/app.check.ts   (MySQL database uji, data demo; `pnpm db:up` dulu)
 import assert from "node:assert/strict"
 import { createApp } from "./app.ts"
-import { migrate, openDb } from "./db.ts"
+import { dbUji, migrate, openDb } from "./db.ts"
 import { seed } from "./seed.ts"
 
-// Bawaan: SQLite di memori. MySQL: TEST_DATABASE_URL=mysql://root:ujicoba@127.0.0.1:3307/suarapeta_test (tabel DIHAPUS dulu).
-const url = process.env.TEST_DATABASE_URL ?? ""
-const db = await openDb(url, ":memory:")
-if (url) for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
+// Bawaan: database uji dari compose.yaml. Lain: TEST_DATABASE_URL (nama database wajib berakhiran _test; tabelnya DIHAPUS).
+const url = process.env.TEST_DATABASE_URL ?? "mysql://root:ujicoba@127.0.0.1:3318/suarapeta_test"
+await assert.rejects(openDb(""), /DATABASE_URL wajib/)
+assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_dev"), false)
+assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_test"), true)
+assert.ok(dbUji(url), "Cek ini menghapus tabel: nama database wajib berakhiran _test.")
+const db = await openDb(url)
+for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
 await migrate(db)
 await migrate(db) // aman diulang
 await seed(db, true)
@@ -303,7 +307,7 @@ db.all = async (sql, params = []) => {
 }
 db.run = async (sql, params = []) => {
   if (sql.startsWith("INSERT INTO penerima (")) {
-    const error = Object.assign(new Error("duplicate key"), { errcode: 2067 })
+    const error = Object.assign(new Error("duplicate key"), { errno: 1062 })
     throw error
   }
   return originalRun(sql, params)
