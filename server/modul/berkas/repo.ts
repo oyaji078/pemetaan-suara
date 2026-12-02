@@ -1,7 +1,7 @@
 import { and, asc, count, eq } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
-import * as skema from "../../schema.ts"
-import { berkas, penerima } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { berkas, penerima } from "../../core/schema.ts"
 
 export class BerkasRepo {
   orm: MySql2Database<typeof skema>

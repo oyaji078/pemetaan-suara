@@ -3,8 +3,8 @@ import { and, asc, count, desc, eq, gte, inArray, like, lte, max, or } from "dri
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import type { User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
-import * as skema from "../../schema.ts"
-import { kontakWilayah as kontak, kunjungan, kunjunganPenerima as tautanPenerima, penerima } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { kontakWilayah as kontak, kunjungan, kunjunganPenerima as tautanPenerima, penerima } from "../../core/schema.ts"
 
 export type BarisKontak = typeof kontak.$inferSelect
 export type BarisKunjungan = typeof kunjungan.$inferSelect

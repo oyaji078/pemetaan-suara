@@ -1,7 +1,7 @@
 import { asc, desc, eq } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
-import * as skema from "../../schema.ts"
-import { auditLog, sessions, users } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { auditLog, sessions, users } from "../../core/schema.ts"
 
 export class AkunRepo {
   orm: MySql2Database<typeof skema>

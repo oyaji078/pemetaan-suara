@@ -5,9 +5,9 @@ import { resolve } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 import { fileURLToPath } from "node:url"
 import mysql from "mysql2/promise"
-import { migrate, openDb } from "../server/db.ts"
+import { migrate, openDb } from "../server/core/db.ts"
 
-// shortcut: tujuan harus berskema sama dengan sumber; bila ada langkah migrasi > 7, migrasi tujuan sampai 7, salin, baru lanjutkan.
+// Tujuan dimigrasi sampai versi sumber, baris disalin, lalu langkah sesudahnya dijalankan atas baris salinan.
 const VERSI_SUMBER = 7
 
 export async function pindah(berkasSqlite, url) {
@@ -16,7 +16,7 @@ export async function pindah(berkasSqlite, url) {
     const versi = asal.prepare("SELECT MAX(v) AS v FROM schema_version").get().v
     if (versi !== VERSI_SUMBER) throw new Error(`Skema sumber versi ${versi}; yang bisa dipindah hanya versi ${VERSI_SUMBER}.`)
     const db = await openDb(url)
-    await migrate(db)
+    await migrate(db, VERSI_SUMBER)
     await db.close()
 
     const conn = await mysql.createConnection(url)
@@ -26,6 +26,8 @@ export async function pindah(berkasSqlite, url) {
         const [[{ n }]] = await conn.query("SELECT COUNT(*) AS n FROM ??", [t])
         if (Number(n)) throw new Error(`Tujuan tidak kosong (tabel ${t} berisi ${n} baris). Tidak ada yang disalin.`)
       }
+      const [[{ v }]] = await conn.query("SELECT MAX(v) AS v FROM schema_version")
+      if (Number(v) > VERSI_SUMBER) throw new Error(`Skema tujuan versi ${v}, lebih baru dari sumber (${VERSI_SUMBER}). Pakai database tujuan yang benar-benar baru.`)
       const ada = new Set(asal.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((r) => r.name))
       const jumlah = {}
       await conn.beginTransaction()
@@ -47,6 +49,12 @@ export async function pindah(berkasSqlite, url) {
         jumlah[t] = rows.length
       }
       await conn.commit()
+      const lanjut = await openDb(url)
+      try {
+        await migrate(lanjut)
+      } finally {
+        await lanjut.close()
+      }
       return jumlah
     } catch (e) {
       await conn.rollback()

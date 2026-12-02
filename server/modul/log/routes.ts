@@ -1,7 +1,7 @@
 // Menu log hanya membaca; aturannya cukup di repo (siapa melihat apa), jadi tanpa service.
 import type { Context, Hono } from "hono"
 import { can, type User } from "../../../shared/perm.ts"
-import type { Db } from "../../db.ts"
+import type { Db } from "../../core/db.ts"
 import { LogRepo } from "./repo.ts"
 
 export function mountLog(app: Hono, { db, actor }: { db: Db; actor: (c: Context) => Promise<User | null> }) {

@@ -1,7 +1,7 @@
 // Masuk, sesi, dan ganti sandi. Penguncian akun disimpan di database.
 import { checkPassword } from "../../../shared/username.ts"
 import type { User } from "../../../shared/perm.ts"
-import type { AuditOpts, Who } from "../../audit.ts"
+import type { AuditOpts, Who } from "../../core/audit.ts"
 import { hashPassword, newToken, tokenHash, verifyPassword } from "../../auth.ts"
 import { antrean } from "../../core/antre.ts"
 import { gagal, type Gagal } from "../../core/hasil.ts"

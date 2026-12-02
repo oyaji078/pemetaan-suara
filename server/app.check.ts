@@ -2,10 +2,10 @@
 import assert from "node:assert/strict"
 import { readdirSync, readFileSync } from "node:fs"
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core"
-import * as skema from "./schema.ts"
+import * as skema from "./core/schema.ts"
 import { createApp } from "./app.ts"
 import { PenerimaRepo } from "./modul/penerima/repo.ts"
-import { dbUji, migrate, openDb } from "./db.ts"
+import { dbUji, migrate, openDb } from "./core/db.ts"
 import { seed } from "./seed.ts"
 
 // Bawaan: database uji dari compose.yaml. Lain: TEST_DATABASE_URL (nama database wajib berakhiran _test; tabelnya DIHAPUS).
@@ -572,6 +572,10 @@ for (const t of Object.values(skema)) {
   const asli = await db.all("SELECT column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?", [cfg.name])
   assert.deepEqual(cfg.columns.map((x) => x.name).sort(), asli.map((r) => r.c).sort(), cfg.name)
 }
+// indeks untuk saringan yang dipakai setiap daftar
+const indeks = new Set((await db.all("SELECT index_name AS i FROM information_schema.statistics WHERE table_schema = DATABASE()")).map((r) => r.i))
+for (const i of ["i_penerima_desa", "i_penerima_kec", "i_penerima_kab", "i_penerima_jenis", "i_penerima_updated", "i_audit_ts", "i_audit_user", "i_berkas_penerima", "i_riwayat_penerima"]) assert.ok(indeks.has(i), `indeks ${i} tidak ada`)
+await migrate(db) // aman diulang
 // lapisan: hanya repo (dan core) yang menyentuh Drizzle
 for (const f of readdirSync(new URL("./modul", import.meta.url), { recursive: true }) as string[])
   if (/(routes|service)\.ts$/.test(f)) assert.ok(!readFileSync(new URL("./modul/" + f.replaceAll("\\", "/"), import.meta.url), "utf8").includes("drizzle-orm"), f)
@@ -738,7 +742,7 @@ assert.ok((await call("GET", "/api/sekolah?q=Eksklusif", koor2)).rows.includes("
 assert.deepEqual((await call("GET", "/api/sekolah?q=Eksklusif", tengah2)).rows, []) // di luar wilayahnya
 
 // baris lama berjenis "relawan" dipindah ke pendukung saat server mulai; duplikatnya masuk Sampah
-const { nikCrypto } = await import("./nikcrypto.ts")
+const { nikCrypto } = await import("./core/nikcrypto.ts")
 const nikc = nikCrypto(NIK_KEY)
 const lg1 = await call("POST", "/api/penerima", koor2, form({ jenis: "pendukung", nik: "5203075506960077", nama: "Warisan Satu" }))
 const lg2 = await call("POST", "/api/penerima", koor2, form({ jenis: "pendukung", nik: "5203075506960078", nama: "Warisan Dua" }))

@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import type { User } from "../../../shared/perm.ts"
-import { ipOf, type Audit } from "../../audit.ts"
+import { ipOf, type Audit } from "../../core/audit.ts"
 import { WEEK, type SesiService } from "./service.ts"
 
 /** Pengguna dari cookie sesi, dihitung satu kali per permintaan. */

@@ -1,5 +1,5 @@
 import { ALL_IZIN, type Izin, type User } from "../shared/perm.ts"
-import type { users } from "./schema.ts"
+import type { users } from "./core/schema.ts"
 
 export type BarisUser = typeof users.$inferSelect
 

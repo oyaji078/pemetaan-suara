@@ -9,7 +9,7 @@ import { antrean } from "../../core/antre.ts"
 import { gagal, type Gagal } from "../../core/hasil.ts"
 import type { DesaInfo } from "../../core/wilayah.ts"
 import { newId } from "../../id.ts"
-import type { NikCrypto } from "../../nikcrypto.ts"
+import type { NikCrypto } from "../../core/nikcrypto.ts"
 import type { BarisDenganFoto, BarisPenerima, PenerimaRepo } from "./repo.ts"
 
 const PAGE = 40

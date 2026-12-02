@@ -1,7 +1,7 @@
 import type { Role } from "../shared/perm.ts"
 import { hashPassword } from "./auth.ts"
-import type { Db } from "./db.ts"
-import { users } from "./schema.ts"
+import type { Db } from "./core/db.ts"
+import { users } from "./core/schema.ts"
 
 async function addUser(db: Db, id: string, nama: string, username: string, password: string, role: Role, scope: string[], mustChange: boolean) {
   await db.orm.insert(users).values({ id, nama, username, passHash: await hashPassword(password), role, scope: JSON.stringify(scope), aktif: 1, mustChange: mustChange ? 1 : 0 })

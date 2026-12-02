@@ -2,8 +2,8 @@ import { and, asc, count, desc, eq, gt, lt, sql } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import type { User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
-import * as skema from "../../schema.ts"
-import { ekspor, penerima, users } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { ekspor, penerima, users } from "../../core/schema.ts"
 
 export type BarisEkspor = typeof ekspor.$inferSelect
 

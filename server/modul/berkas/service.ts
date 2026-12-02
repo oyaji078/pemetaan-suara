@@ -4,7 +4,7 @@ import { can, inScope, type User } from "../../../shared/perm.ts"
 import { antrean } from "../../core/antre.ts"
 import { gagal, type Gagal } from "../../core/hasil.ts"
 import { newId } from "../../id.ts"
-import type { NikCrypto } from "../../nikcrypto.ts"
+import type { NikCrypto } from "../../core/nikcrypto.ts"
 import type { BerkasRepo } from "./repo.ts"
 
 export const JENIS_BERKAS = ["profil", "ktp", "kk", "dokumen"] as const

@@ -4,7 +4,8 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { DatabaseSync } from "node:sqlite"
-import { dbUji, openDb } from "../server/db.ts"
+import { dbUji, openDb } from "../server/core/db.ts"
+import { STEPS } from "../server/core/migrate.ts"
 import { pindah } from "./pindah-sqlite.mjs"
 
 const url = process.env.TEST_DATABASE_URL ?? "mysql://root:ujicoba@127.0.0.1:3318/suarapeta_test"
@@ -35,6 +36,12 @@ try {
   assert.deepEqual([...(await db.all("SELECT data FROM berkas"))[0].data], [0, 255, 16, 0])
   await assert.rejects(pindah(file, url), /tidak kosong/)
   assert.equal(Number((await db.all("SELECT COUNT(*) AS n FROM users"))[0].n), 1)
+  // setelah disalin, tujuan dimigrasi sampai versi terbaru (langkah yang mengubah data ikut mengenai baris salinan)
+  const versiKini = async () => Number((await db.all("SELECT MAX(v) AS v FROM schema_version"))[0].v)
+  assert.equal(await versiKini(), STEPS.at(-1).v)
+  // tujuan kosong tapi sudah lebih baru ditolak: baris salinan tidak akan pernah melewati langkah yang sudah lewat
+  for (const t of ["users", "berkas"]) await db.run(`DELETE FROM ${t}`)
+  await assert.rejects(pindah(file, url), /lebih baru/)
 
   await kosongkan()
   await assert.rejects(pindah(sumber("panjang.sqlite", "x".repeat(200)), url), /users/) // kolom VARCHAR(120)

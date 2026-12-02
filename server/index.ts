@@ -2,7 +2,7 @@
 import { serve } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import { createApp } from "./app.ts"
-import { migrate, openDb } from "./db.ts"
+import { migrate, openDb } from "./core/db.ts"
 import { seed } from "./seed.ts"
 
 const db = await openDb()

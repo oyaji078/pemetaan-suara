@@ -1,8 +1,8 @@
 // HTTP: siapa pemanggilnya, isi permintaan, jawaban, dan jejak audit.
 import type { Context, Hono } from "hono"
 import type { User } from "../../../shared/perm.ts"
-import type { Audit } from "../../audit.ts"
-import type { Db } from "../../db.ts"
+import type { Audit } from "../../core/audit.ts"
+import type { Db } from "../../core/db.ts"
 import type { DesaInfo } from "../../core/wilayah.ts"
 import type { Gagal } from "../../core/hasil.ts"
 import { KunjunganRepo } from "./repo.ts"

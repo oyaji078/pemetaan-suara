@@ -1,10 +1,10 @@
-// Pembacaan log audit. Penulisan ada di server/audit.ts (dipakai semua modul).
+// Pembacaan log audit. Penulisan ada di server/core/audit.ts (dipakai semua modul).
 import { and, count, desc, eq, gt, gte, like, lte, or, type SQL } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import { can, type User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
-import * as skema from "../../schema.ts"
-import { auditLog } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { auditLog } from "../../core/schema.ts"
 
 export type SaringLog = { aksi?: string; user?: string; target?: string; dari?: string; sampai?: string }
 

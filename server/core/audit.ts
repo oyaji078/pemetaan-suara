@@ -1,6 +1,6 @@
 import type { Context } from "hono"
 import type { MySql2Database } from "drizzle-orm/mysql2"
-import { newId } from "./id.ts"
+import { newId } from "../id.ts"
 import { auditLog } from "./schema.ts"
 import type * as skema from "./schema.ts"
 

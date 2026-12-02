@@ -34,10 +34,10 @@
 ### Task 1: Kunjungan dan kontak (pola untuk modul lain)
 **Files:** Create `server/core/{scope,hasil}.ts`, `server/modul/kunjungan/{repo,service,routes}.ts`; delete `server/kunjungan.ts`; modify `server/app.ts`, `server/app.check.ts`.
 
-- [ ] Tes gagal dulu: (a) `kunjungan_penerima` diganti nama sementara → `POST /api/kunjungan` 500, jumlah kunjungan dan kontak tidak bertambah; (b) setiap tabel di `schema.ts` kolomnya sama dengan `information_schema`; (c) `routes.ts`/`service.ts` di `server/modul/` tidak mengimpor `drizzle-orm`.
-- [ ] `node server/app.check.ts` gagal pada (a).
-- [ ] Pindahkan modul; simpan kunjungan + kontak baru + tautan penerima dalam satu transaksi; hapus kunjungan dan hapus kontak juga.
-- [ ] Semua cek lulus, `tsc --noEmit` bersih. Commit.
+- [x] Tes gagal dulu: (a) `kunjungan_penerima` diganti nama sementara → `POST /api/kunjungan` 500, jumlah kunjungan dan kontak tidak bertambah; (b) setiap tabel di `schema.ts` kolomnya sama dengan `information_schema`; (c) `routes.ts`/`service.ts` di `server/modul/` tidak mengimpor `drizzle-orm`.
+- [x] `node server/app.check.ts` gagal pada (a).
+- [x] Pindahkan modul; simpan kunjungan + kontak baru + tautan penerima dalam satu transaksi; hapus kunjungan dan hapus kontak juga.
+- [x] Semua cek lulus, `tsc --noEmit` bersih. Commit.
 
 ### Task 2–6: akun (+log), berkas, ekspor, sesi (`app.ts`), penerima
 Pola Task 1, urutan ini. Tiap modul: tambah tes bila ada tulisan beruntun (ganti berkas, hapus permanen, simpan data + riwayat), pindah, cek, commit. Penerima terakhir: sesuaikan tes balapan yang mengintip SQL (suntikkan lewat repo).

@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono"
 import { toJenis } from "../../../shared/penerima.ts"
 import { can, type User } from "../../../shared/perm.ts"
-import type { Audit } from "../../audit.ts"
+import type { Audit } from "../../core/audit.ts"
 import type { Gagal } from "../../core/hasil.ts"
 import type { PenerimaService } from "./service.ts"
 

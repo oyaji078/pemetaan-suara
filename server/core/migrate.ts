@@ -24,7 +24,6 @@ const BASE = [
     token_hash CHAR(64) PRIMARY KEY, user_id VARCHAR(40) NOT NULL, expires_at BIGINT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS votes (
     desa VARCHAR(20) PRIMARY KEY, kk INT NOT NULL, votes INT NOT NULL, by_name VARCHAR(120) NOT NULL, updated_at VARCHAR(30) NOT NULL)`,
-  // shortcut: belum ada indeks selain PK/UNIQUE; ditambahkan di rencana tahap 1b.
   `CREATE TABLE IF NOT EXISTS penerima (
     id VARCHAR(40) PRIMARY KEY, nik_enc TEXT NOT NULL, nik_hash CHAR(64) NOT NULL UNIQUE, nik_mask VARCHAR(20) NOT NULL,
     nama VARCHAR(120) NOT NULL, jk CHAR(1) NOT NULL, tgl_lahir CHAR(10) NOT NULL,
@@ -71,7 +70,7 @@ export const STEPS: Step[] = [
     },
   },
   {
-    // Satu register orang untuk penerima beasiswa, pendukung, dan relawan (`jenis`). Hash NIK beasiswa tidak berubah (lihat penerima.ts).
+    // Satu register orang untuk penerima beasiswa, pendukung, dan relawan (`jenis`). Hash NIK beasiswa tidak berubah (lihat modul/penerima/service.ts).
     // Tabel `votes` (angka KK/suara per desa) diganti oleh hitungan orang per desa dan tidak dipakai lagi.
     v: 3,
     run: async (db) => {
@@ -131,13 +130,31 @@ export const STEPS: Step[] = [
         status VARCHAR(14) NOT NULL, penyetuju_nama VARCHAR(120) NOT NULL, diputuskan VARCHAR(30) NOT NULL, kedaluwarsa VARCHAR(30) NOT NULL, unduhan INT NOT NULL, catatan VARCHAR(255) NOT NULL)`)
     },
   },
+  {
+    // Indeks untuk saringan yang dipakai setiap daftar (sebelumnya hanya PK/UNIQUE).
+    v: 8,
+    run: async (db) => {
+      for (const [nama, sasaran] of [
+        ["i_penerima_desa", "penerima (desa)"], ["i_penerima_kec", "penerima (kec)"], ["i_penerima_kab", "penerima (kab)"], ["i_penerima_jenis", "penerima (jenis, deleted_at)"],
+        ["i_penerima_updated", "penerima (updated_at)"], ["i_audit_ts", "audit_log (ts)"], ["i_audit_user", "audit_log (user_id)"],
+        ["i_berkas_penerima", "berkas (penerima_id)"], ["i_riwayat_penerima", "penerima_riwayat (penerima_id)"],
+      ]) {
+        try {
+          await db.run(`CREATE INDEX ${nama} ON ${sasaran}`)
+        } catch (e) {
+          if (!/duplicate key name/i.test(String(e))) throw e // MySQL tak punya CREATE INDEX IF NOT EXISTS
+        }
+      }
+    },
+  },
 ]
 
-export async function migrate(db: Db) {
+/** `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */
+export async function migrate(db: Db, sampai = Infinity) {
   await db.run("CREATE TABLE IF NOT EXISTS schema_version (v INT PRIMARY KEY, applied_at VARCHAR(30) NOT NULL)")
   const cur = Number((await db.orm.select({ v: max(schemaVersion.v) }).from(schemaVersion))[0]?.v ?? 0)
   for (const s of STEPS)
-    if (s.v > cur) {
+    if (s.v > cur && s.v <= sampai) {
       await s.run(db)
       await db.run("INSERT INTO schema_version (v, applied_at) VALUES (?,?)", [s.v, now()])
     }

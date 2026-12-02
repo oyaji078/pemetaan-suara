@@ -4,8 +4,8 @@ import type { MySqlColumn } from "drizzle-orm/mysql-core"
 import type { MySql2Database } from "drizzle-orm/mysql2"
 import type { User } from "../../../shared/perm.ts"
 import { dalamWilayah } from "../../core/scope.ts"
-import * as skema from "../../schema.ts"
-import { auditLog, berkas, formatImpor, kunjunganPenerima, penerima, penerimaRiwayat, programBeasiswa } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { auditLog, berkas, formatImpor, kunjunganPenerima, penerima, penerimaRiwayat, programBeasiswa } from "../../core/schema.ts"
 
 export type BarisPenerima = typeof penerima.$inferSelect
 export type BarisDenganFoto = BarisPenerima & { fotoId: string | null }

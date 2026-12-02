@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, like, lt, ne } from "drizzle-orm"
 import type { MySql2Database } from "drizzle-orm/mysql2"
-import * as skema from "../../schema.ts"
-import { sessions, users } from "../../schema.ts"
+import * as skema from "../../core/schema.ts"
+import { sessions, users } from "../../core/schema.ts"
 
 export class SesiRepo {
   orm: MySql2Database<typeof skema>
