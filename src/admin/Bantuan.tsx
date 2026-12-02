@@ -8,7 +8,7 @@ const TOPIK: Topik[] = [
     "Biru: data yang dikirim akun wilayah lain untuk wilayah Anda. Langsung sah dan dihitung di wilayah Anda; Anda yang mengelolanya.",
     "Tanpa warna: data milik wilayah Anda sendiri. Tidak ada tahap verifikasi: begitu disimpan, data langsung sah." ] },
   { judul: "Menambah data (manual, scan KTP, Excel)", isi: [
-    "Manual: menu Penerima beasiswa atau Pendukung, tombol Tambah. Isi NIK dulu: jenis kelamin, tanggal lahir, umur, kabupaten, dan kecamatan dibaca otomatis dari NIK, jadi tidak diisi lagi.",
+    "Manual: menu Penerima beasiswa atau Relawan, tombol Tambah. Isi NIK dulu: jenis kelamin, tanggal lahir, umur, kabupaten, dan kecamatan dibaca otomatis dari NIK, jadi tidak diisi lagi.",
     "Scan KTP: pilih banyak foto sekaligus (sampai 100) atau seret ke kotak unggah. Foto dibaca di perangkat Anda. Yang terbaca yakin bisa disimpan sekaligus, yang ragu dibuka di form untuk diperiksa.",
     "Impor Excel: kolom dikenali otomatis dan bisa dikoreksi. Format kolom NIK harus Teks, bukan Angka, karena Excel membulatkan angka panjang." ] },
   { judul: "Foto, KTP, dan berkas", isi: [

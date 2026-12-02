@@ -8,7 +8,7 @@ import Kredensial, { type Kred } from "./Kredensial"
 import ScopePicker from "./ScopePicker"
 import { aksiLabel } from "./aksi"
 import { Badge, DataTable, Drawer, Pager, Rincian, useConfirm } from "./ui"
-import { useMyDesa, waktuRelatif, wilayahText } from "./shared"
+import { useKembaliMenutup, useMyDesa, waktuRelatif, wilayahText } from "./shared"
 
 type Rows = { total: number; rows: User[] }
 const PER = 30
@@ -36,6 +36,7 @@ export default function Akun({ user }: { user: User }) {
     const t = setTimeout(muat, q ? 250 : 0) // tunda sedikit saat mengetik
     return () => clearTimeout(t)
   }, [muat, q])
+  useKembaliMenutup(mode === "daftar" ? "" : "sub", () => (setMode("daftar"), muat()))
 
   if (!can(user, "akun.kelola")) return <p className="ad-empty">Akun Anda tidak punya hak mengelola akun lain.</p>
   if (!desa) return <p className="ad-muted">Memuat…</p>

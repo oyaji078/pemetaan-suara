@@ -28,6 +28,8 @@ export type IconName =
   | "doc"
   | "history"
   | "image"
+  | "paw"
+  | "expand"
 
 const paths: Record<IconName, ReactNode> = {
   activity: <path d="M3 12h4l2.2-6 4.4 12 2.2-6H21" />,
@@ -139,6 +141,15 @@ const paths: Record<IconName, ReactNode> = {
       <path d="m4 18 5-5 4 4 3-3 4 4" />
     </>
   ),
+  paw: (
+    <>
+      <path d="M7.2 8.2c1.7-.4 3.2 1 3.1 3.1-.1 1.5-.8 2.5-1.4 3.5-.5.8-.5 1.7-.4 2.7.1 1.6-.5 2.8-1.8 3-1.5.2-2.6-.9-2.8-2.6-.2-1.4.3-2.7.2-4-.1-1.1-.7-2.1-.5-3.3.2-1.3 1.5-2.2 3.6-2.4Z" />
+      <ellipse cx="4" cy="6.9" rx="1.15" ry="1.45" /><ellipse cx="6.5" cy="5.2" rx="1.2" ry="1.55" /><ellipse cx="9.2" cy="4.9" rx="1.1" ry="1.4" />
+      <path d="M16.8 3.5c-1.7-.4-3.2 1-3.1 3.1.1 1.5.8 2.5 1.4 3.5.5.8.5 1.7.4 2.7-.1 1.6.5 2.8 1.8 3 1.5.2 2.6-.9 2.8-2.6.2-1.4-.3-2.7-.2-4 .1-1.1.7-2.1.5-3.3-.2-1.3-1.5-2.2-3.6-2.4Z" />
+      <ellipse cx="20" cy="2.2" rx="1.15" ry="1.45" /><ellipse cx="17.5" cy="1.2" rx="1.2" ry="1.55" /><ellipse cx="14.8" cy="1.5" rx="1.1" ry="1.4" />
+    </>
+  ),
+  expand: <path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5M3 8l5-5M16 3l5 5M21 16l-5 5M8 21l-5-5" />,
 }
 
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
@@ -147,8 +158,8 @@ export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
       width={size}
       height={size}
       viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
+      fill={name === "paw" ? "currentColor" : "none"}
+      stroke={name === "paw" ? "none" : "currentColor"}
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"

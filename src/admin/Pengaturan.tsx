@@ -5,7 +5,7 @@ import { fmt, loadDesaIndex } from "../data"
 type Program = { id: string; nama: string; tahun: number | null; nominal: number | null; kuota: number | null; aktif: boolean }
 const kosong = { nama: "", tahun: "", nominal: "", kuota: "" }
 
-type GeoStatus = { dibuat: string; jumlah: { adm3: number; adm4: number; adm5: number; total: number }; tanpaSls: { kab: string; n: number }[]; totalDesa: number }
+type GeoStatus = { dibuat: string; jumlah: { adm3: number; adm4: number; adm5: number; total: number }; tanpaSls: { kab: string; n: number }[]; totalDesa: number; totalKec: number }
 function useGeoStatus() {
   const [st, setSt] = useState<GeoStatus | null>(null)
   useEffect(() => {
@@ -13,7 +13,7 @@ function useGeoStatus() {
       const ada = new Set(Object.keys(m.files as Record<string, unknown>).filter((k) => k.startsWith("adm5/")).map((k) => k.slice(5, -8)))
       const per = new Map<string, number>()
       for (const d of idx) if (!ada.has(d.code)) per.set(d.kabName, (per.get(d.kabName) ?? 0) + 1)
-      setSt({ dibuat: m.dibuat, jumlah: m.jumlah, totalDesa: idx.length, tanpaSls: [...per.entries()].map(([kab, n]) => ({ kab, n })).sort((a, b) => b.n - a.n) })
+      setSt({ dibuat: m.dibuat, jumlah: m.jumlah, totalDesa: idx.length, totalKec: new Set(idx.map((d) => d.kec)).size, tanpaSls: [...per.entries()].map(([kab, n]) => ({ kab, n })).sort((a, b) => b.n - a.n) })
     }).catch(() => setSt(null))
   }, [])
   return st
@@ -78,7 +78,7 @@ export default function Pengaturan() {
           <>
             <p className="ad-muted">Batas wilayah dijaga dengan daftar sidik jari berkas (MANIFEST): berkas hilang atau berubah diam-diam akan membuat pemeriksaan gagal. Dibuat {geo.dibuat}.</p>
             <div className="ad-kpis">
-              <div className="ad-kpi"><span>Kecamatan</span><b>{fmt(geo.jumlah.adm3)}</b><small>berkas kabupaten/kota</small></div>
+              <div className="ad-kpi"><span>Kecamatan</span><b>{fmt(geo.totalKec)}</b><small>{fmt(geo.jumlah.adm3)} berkas kabupaten/kota</small></div>
               <div className="ad-kpi"><span>Desa/kelurahan</span><b>{fmt(geo.totalDesa)}</b><small>{fmt(geo.jumlah.adm4)} berkas kecamatan</small></div>
               <div className="ad-kpi"><span>Batas RT/RW (SLS)</span><b>{fmt(geo.totalDesa - geo.tanpaSls.reduce((a, x) => a + x.n, 0))}</b><small>{fmt(geo.tanpaSls.reduce((a, x) => a + x.n, 0))} desa belum punya</small></div>
             </div>

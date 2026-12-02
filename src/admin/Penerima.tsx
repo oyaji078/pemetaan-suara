@@ -10,7 +10,7 @@ import BerkasPanel, { Avatar } from "./berkas"
 import ImporExcel from "./ImporExcel"
 import ScanKtp, { type ScanItem } from "./ScanKtp"
 import { Badge, DataTable, Drawer, Meter, Pager, Rincian, useConfirm } from "./ui"
-import { unique, useMyDesa, waktuRelatif } from "./shared"
+import { unique, useKembaliMenutup, useMyDesa, waktuRelatif } from "./shared"
 
 export default function Penerima({ user, jenis = "beasiswa" }: { user: User; jenis?: Jenis }) {
   const [editing, setEditing] = useState<string | "new" | null>(null)
@@ -23,6 +23,11 @@ export default function Penerima({ user, jenis = "beasiswa" }: { user: User; jen
   const items = useRef(scanItems)
   items.current = scanItems
   useEffect(() => () => items.current.forEach((x) => URL.revokeObjectURL(x.url)), [])
+  useKembaliMenutup(editing ? "form" : scanning ? "scan" : importing ? "impor" : "", () => {
+    if (editing) (setEditing(null), setPrefill(undefined), setFromScan(null))
+    else if (scanning) (setScanning(false), setScanItems([]))
+    else setImporting(false)
+  })
 
   if (importing) return <ImporExcel jenis={jenis} onBack={() => setImporting(false)} onDone={(msg) => (setImporting(false), setNotice(msg))} />
   if (scanning && !editing)
@@ -134,12 +139,12 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
       <div className="ad-head">
         <div>
           <h1 className="ad-title">{JENIS_LABEL[jenis]}</h1>
-          <p className="ad-sub">{sampah ? "Data yang dipindahkan ke Sampah." : beasiswa ? "Daftar penerima beasiswa di wilayah Anda." : "Daftar pendukung di wilayah Anda. Relawan dicatat sebagai pendukung."}</p>
+          <p className="ad-sub">{sampah ? "Data yang dipindahkan ke Sampah." : beasiswa ? "Daftar penerima beasiswa di wilayah Anda." : "Daftar relawan di wilayah Anda."}</p>
         </div>
         {can(user, "tulis") && (
           <div className="ad-actions">
             <button className="ad-secondary" onClick={onImport}><Icon name="upload" size={16} /> Impor Excel</button>
-            <button className="ad-secondary" onClick={onScan}><Icon name="camera" size={16} /> Scan KTP</button>
+            {beasiswa && <button className="ad-secondary" onClick={onScan}><Icon name="camera" size={16} /> Scan KTP</button>}
             <button className="ad-primary" onClick={onNew}><Icon name="plus" size={16} /> Tambah {beasiswa ? "penerima" : nama}</button>
           </div>
         )}
@@ -196,11 +201,11 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
         rowKey={(p) => p.id}
         rowTone={tone}
         onRowClick={setDetail}
-        empty={filtered ? "Tidak ada data yang cocok dengan saringan ini." : <>Belum ada data. Tekan <strong>Tambah</strong>, <strong>Scan KTP</strong>, atau <strong>Impor Excel</strong> untuk memulai.</>}
+        empty={filtered ? "Tidak ada data yang cocok dengan saringan ini." : beasiswa ? <>Belum ada data. Tekan <strong>Tambah</strong>, <strong>Scan KTP</strong>, atau <strong>Impor Excel</strong> untuk memulai.</> : <>Belum ada relawan. Tekan <strong>Tambah relawan</strong> atau <strong>Impor Excel</strong> untuk memulai.</>}
         cols={[
           { key: "nama", head: "Nama", cell: (p) => (
             <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <Avatar foto={p.foto} nama={p.nama} />
+              {beasiswa && <Avatar foto={p.foto} nama={p.nama} />}
               <div>
               <strong>{p.nama}</strong>
               <small className="mono">{p.nik}</small>
@@ -311,10 +316,10 @@ function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: U
         ["Kelengkapan", <Meter persen={p.lengkap} title={p.kurang.join(", ")} />], ["Belum diisi", p.kurang.join(", ")], ["Catatan", p.catatan],
         ["Sumber", p.sumber === "scan" ? "Scan KTP" : p.sumber === "excel" ? "Impor Excel" : "Input manual"], ["Dibuat oleh", p.oleh], ["Terakhir diubah", waktuRelatif(p.diubah)],
       ]} />
-      <section className="ad-rincian">
+      {beasiswa && <section className="ad-rincian">
         <h3>Foto dan berkas</h3>
         <BerkasPanel id={p.id} boleh={false} sensitif={can(user, "berkas.sensitif") && !p.luar && (user.role !== "koor_desa" || p.oleh === user.nama)} />
-      </section>
+      </section>}
       {!p.luar && (
         <section className="ad-rincian">
           <h3>Riwayat perubahan</h3>

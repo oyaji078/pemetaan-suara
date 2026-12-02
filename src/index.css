@@ -1,17 +1,18 @@
 @import 'tailwindcss';
 
 /* Font lokal (variable font, subset latin, lisensi SIL OFL) — tanpa permintaan pemblokir ke Google Fonts. */
-@font-face { font-family: 'DM Sans'; src: url('/fonts/dm-sans-latin.woff2') format('woff2'); font-weight: 100 1000; font-display: swap; }
-@font-face { font-family: 'Manrope'; src: url('/fonts/manrope-latin.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'DM Sans'; src: url('/fonts/j-audio-cassette.otf') format('opentype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Manrope'; src: url('/fonts/j-audio-cassette.otf') format('opentype'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'J Audio Cassette'; src: url('/fonts/j-audio-cassette.otf') format('opentype'); font-weight: 400; font-style: normal; font-display: swap; }
 
 @layer base {
   :root {
-    font-family: 'DM Sans', sans-serif;
+    font-family: 'J Audio Cassette', sans-serif;
     color: #18231f;
     background: #f1f5f1;
     font-synthesis: none;
   }
-  body { min-width: 320px; min-height: 100vh; overflow-x: hidden; }
+  body { min-width: 320px; min-height: 100vh; overflow-x: hidden; font-family: 'J Audio Cassette', sans-serif; }
   button, a, input, select { -webkit-tap-highlight-color: transparent; }
   button, select { cursor: pointer; }
   button:disabled, select:disabled { cursor: not-allowed; }
@@ -244,7 +245,11 @@ main { max-width: 2400px; margin: 0 auto; position: relative; z-index: 2; }
 }
 
 @media (max-width: 430px) {
-  .summary-side div:last-child, .summary-main > span { display: none; } /* nama wilayah ada di breadcrumb */
+  .summary-main { width: 100%; justify-content: space-between; }
+  .summary-main > span { display: block; max-width: 42%; font-size: 12px; }
+  .summary-main strong { margin-left: auto; font-size: 17px; letter-spacing: -.4px; }
+  .summary-main strong.empty { font-size: 13px; }
+  .summary-side div:last-child { display: none; }
   .view-switch button { padding: 0 10px; }
   .filter-button { padding: 0 10px; }
   .region-label.leaflet-tooltip { font-size: 10px; }
@@ -303,3 +308,28 @@ main { max-width: 2400px; margin: 0 auto; position: relative; z-index: 2; }
 .region-detail, .legend, .map-actions, .view-switch, .filter-button { box-shadow: 0 1px 3px rgba(16, 28, 22, .12); }
 .view-switch button { border-radius: 6px; }
 .sidebar h2, .region-detail strong { letter-spacing: -.3px; }
+
+/* Identitas baru + peta layar penuh. */
+@layer base {
+  html, body, #root { min-height: 100%; background: #e8eeec; font-family: 'J Audio Cassette', sans-serif; }
+  html { overscroll-behavior: none; }
+}
+:where(html, body, #root, .app-shell, .ad-app, .ad-login), :where(.app-shell, .ad-app, .ad-login) * { font-family: 'J Audio Cassette', sans-serif !important; }
+.brand-mark { color: #16323a; background: linear-gradient(145deg, #f4d776, #c89422); box-shadow: 0 7px 18px rgba(170,119,12,.28); }
+.brand-dot { color: #b98922; }
+.brand-dot { margin-left: 1px; }
+.login-link { gap: 7px; margin-left: auto; }
+.map-expand { height: 44px; padding: 0 13px; border-radius: 10px; display: inline-flex; align-items: center; gap: 7px; color: #344b43; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.map-expand:hover { color: #0b7285; border-color: #8bc5cd; }
+.map-panel.map-fullscreen { position: fixed; inset: 84px 10px 10px; z-index: 1000; border-radius: 20px; box-shadow: 0 28px 90px rgba(3,25,31,.3); }
+.map-panel.map-fullscreen .map-toolbar { right: 16px; }
+@media (max-width: 900px) {
+  .map-toolbar { padding-right: 52px; }
+  .map-expand { position: absolute; top: 0; right: 0; width: 44px; padding: 0; justify-content: center; font-size: 0; z-index: 2; }
+  .map-panel.map-fullscreen { inset: 72px 0 0; border-radius: 0; }
+  .map-panel.map-fullscreen .map-toolbar { top: max(10px, env(safe-area-inset-top)); right: 10px; }
+  .brand > span:last-child { white-space: nowrap; }
+}
+@media (max-width: 430px) {
+  .brand > span:last-child { font-size: 15px; }
+}

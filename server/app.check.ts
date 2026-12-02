@@ -233,7 +233,8 @@ assert.equal((await boot(admin2)).user.username, "admin")
 const log = await call("GET", "/api/log?limit=200", sa)
 const aksi = new Set(log.rows.map((r: any) => r.aksi))
 for (const a of ["login.ok", "login.gagal", "login.terkunci", "akun.buat", "akun.reset", "akun.buka-kunci", "akun.ubah", "akun.nonaktifkan", "akun.aktifkan", "sandi.ganti", "logout"]) assert.ok(aksi.has(a), `log tak memuat ${a}`)
-assert.ok(!/\d{16}/.test(JSON.stringify(log)), "log memuat deret 16 digit (NIK?)")
+const isiLog = log.rows.map(({ id, user_id, target_id, ...row }: any) => row)
+assert.ok(!/\d{16}/.test(JSON.stringify(isiLog)), "log memuat deret 16 digit (NIK?)")
 assert.ok(!JSON.stringify(log).includes("sekarteja-7")) // sandi tak pernah masuk log
 const lAdmin = await call("GET", "/api/log?limit=200", admin2)
 assert.ok(lAdmin.rows.length > 0 && lAdmin.rows.every((r: any) => r.wilayah.startsWith("ID5203") || r.user_nama === "Admin Lombok Timur")) // wilayahnya + miliknya
@@ -288,6 +289,45 @@ assert.deepEqual([dup.status, dup.id], [409, p1.id]) // di wilayahnya: boleh tah
 const dupLain = await call("POST", "/api/penerima", tengah2, form({ desa: PRAYA }))
 assert.equal(dupLain.status, 409)
 assert.equal(dupLain.id, undefined) // di wilayah lain: tak membocorkan siapa
+
+// Balapan saat menyimpan NIK yang sama tetap dikenali sebagai duplikat, tetapi kegagalan DB lain tidak boleh menyamar sebagai duplikat.
+const originalAll = db.all
+const originalRun = db.run
+let melewatiPemeriksaanAwal = true
+db.all = async (sql, params = []) => {
+  if (melewatiPemeriksaanAwal && sql.startsWith("SELECT id, desa, nama, deleted_at FROM penerima WHERE nik_hash = ?")) {
+    melewatiPemeriksaanAwal = false
+    return []
+  }
+  return originalAll(sql, params)
+}
+db.run = async (sql, params = []) => {
+  if (sql.startsWith("INSERT INTO penerima (")) {
+    const error = Object.assign(new Error("duplicate key"), { errcode: 2067 })
+    throw error
+  }
+  return originalRun(sql, params)
+}
+let raced: Res
+try {
+  raced = await call("POST", "/api/penerima", koor2, form({ nama: "Balapan" }))
+} finally {
+  db.all = originalAll
+  db.run = originalRun
+}
+assert.deepEqual([raced.status, raced.id], [409, p1.id])
+
+db.run = async (sql, params = []) => {
+  if (sql.startsWith("INSERT INTO penerima (")) throw new Error("storage unavailable")
+  return originalRun(sql, params)
+}
+let failedSave: Res
+try {
+  failedSave = await call("POST", "/api/penerima", koor2, form({ nik: "5203071506950090", nama: "Gagal simpan" }))
+} finally {
+  db.run = originalRun
+}
+assert.deepEqual([failedSave.status, failedSave.error], [500, "Terjadi kesalahan di server. Coba lagi."])
 
 // validasi di server
 for (const [why, o] of Object.entries({
@@ -366,7 +406,7 @@ assert.equal((await buka(admin2, pAdm.id)).nik, "5203071506950021")
 const jejak = await call("GET", "/api/log?aksi=nik.buka&limit=100", sa)
 assert.deepEqual(new Set(jejak.rows.filter((r: any) => r.target_id === p1.id).map((r: any) => r.user_nama)), new Set(["Koordinator Pancor", "Admin Lombok Timur", "Koordinator Kec. Selong"]))
 assert.ok(jejak.rows.every((r: any) => r.target_jenis === "penerima" && r.wilayah.startsWith("ID52")))
-assert.ok(!/\d{16}/.test(JSON.stringify(jejak))) // jejaknya mencatat SIAPA dan DATA MANA, bukan NIK-nya
+assert.ok(!/\d{16}/.test(JSON.stringify(jejak.rows.map(({ id, user_id, target_id, ...row }: any) => row)))) // jejaknya mencatat SIAPA dan DATA MANA, bukan NIK-nya (ID acak bisa berisi 16 digit)
 // GAGAL-TERTUTUP: bila log audit tak bisa ditulis, NIK tidak boleh keluar
 await db.run("ALTER TABLE audit_log RENAME TO audit_log_x")
 const tutup = await app.request(`/api/penerima/${p1.id}/nik`, { method: "POST", headers: { "content-type": "application/json", cookie: admin2 }, body: "{}" })
@@ -827,7 +867,8 @@ assert.deepEqual([hres.status, (await hres.json()).ok], [200, true])
 assert.equal(hres.headers.get("x-content-type-options"), "nosniff")
 assert.equal(hres.headers.get("x-frame-options"), "DENY")
 assert.ok(hres.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"))
-assert.equal((await app.request("/api/bootstrap")).headers.get("referrer-policy"), "same-origin")
+// OpenStreetMap menolak ubin tanpa Referer (403): lintas situs kirim asal saja, tanpa path.
+assert.equal((await app.request("/api/bootstrap")).headers.get("referrer-policy"), "strict-origin-when-cross-origin")
 
 await db.close()
 console.log("OK — aturan izin dan aksi server")

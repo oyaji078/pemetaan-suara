@@ -73,7 +73,7 @@ export default function Perbandingan({ desa, ring }: { desa: Desa[]; ring: Map<s
               <th scope="col">Penerima</th>
               <th scope="col">Per 10.000</th>
               <th scope="col">Desa dikunjungi</th>
-              <th scope="col">Pendukung</th>
+              <th scope="col">Relawan</th>
             </tr>
           </thead>
           <tbody>

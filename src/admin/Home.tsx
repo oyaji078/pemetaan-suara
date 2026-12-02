@@ -92,16 +92,16 @@ export default function Home({ user }: { user: User }) {
       <div className="ad-kpis">
         <Kpi label="Penerima beasiswa" nilai={pen ? fmt(pen.total) : "…"} ket="terdata" to="#/panel/penerima" />
         <Kpi label="Daerah dikunjungi" nilai={ring ? fmt(visited) : "…"} ket={`dari ${fmt(desa.length)} desa/kelurahan`} to="#/panel/kunjungan" />
-        <Kpi label="Pendukung" nilai={fmt(orangTotal)} ket={`di ${fmt(orangDesa.length)} dari ${fmt(desa.length)} desa`} to="#/panel/orang" />
+        <Kpi label="Relawan" nilai={fmt(orangTotal)} ket={`di ${fmt(orangDesa.length)} dari ${fmt(desa.length)} desa`} to="#/panel/orang" />
         <Kpi label="Kontak person" nilai={ring ? fmt(kontak) : "…"} ket="tersimpan" to="#/panel/kunjungan/kontak" />
       </div>
 
       <ChartCard
-        title={`Grafik ${jenisGrafik === "pendukung" ? "pendukung" : "penerima beasiswa"}`}
+        title={`Grafik ${jenisGrafik === "pendukung" ? "relawan" : "penerima beasiswa"}`}
         sub="Dihitung dari data yang sudah terinput di wilayah Anda. Umur dan jenis kelamin dibaca dari NIK."
         actions={
           <div className="ad-segment" role="group" aria-label="Jenis data grafik">
-            <button aria-pressed={jenisGrafik === "pendukung"} onClick={() => setJenisGrafik("pendukung")}>Pendukung</button>
+            <button aria-pressed={jenisGrafik === "pendukung"} onClick={() => setJenisGrafik("pendukung")}>Relawan</button>
             <button aria-pressed={jenisGrafik === "beasiswa"} onClick={() => setJenisGrafik("beasiswa")}>Penerima beasiswa</button>
           </div>
         }

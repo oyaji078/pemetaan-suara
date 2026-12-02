@@ -74,7 +74,7 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
     await next()
     c.header("X-Content-Type-Options", "nosniff")
     c.header("X-Frame-Options", "DENY")
-    c.header("Referrer-Policy", "same-origin")
+    c.header("Referrer-Policy", "strict-origin-when-cross-origin") // OSM menolak ubin tanpa Referer; lintas situs hanya asal yang terkirim
     c.header("Permissions-Policy", "geolocation=(self), camera=(self), microphone=()")
     c.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net; worker-src 'self' blob:; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://tessdata.projectnaptha.com https://*.projectnaptha.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
     if (prod) c.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")

@@ -181,7 +181,6 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
   }, [tl.active])
 
   const totalKm = v.reduce((s, p, i) => s + (i && p.tanggal === v[i - 1].tanggal ? km(v[i - 1], p) : 0), 0)
-  const people = new Set(v.flatMap((p) => p.penerima.map((x) => x.id))).size
   const desaCount = new Set(v.map((p) => p.desa)).size
 
   return (
@@ -210,7 +209,7 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
       {v.length > 0 && (
         <>
           <p className="tl-summary">
-            {v.length} titik · {desaCount} desa · {people} orang ditemui{totalKm > 0 && ` · ${fmt(Math.round(totalKm * 10) / 10)} km`}
+            {v.length} titik · {desaCount} desa{totalKm > 0 && ` · ${fmt(Math.round(totalKm * 10) / 10)} km`}
             <button className="tl-play" onClick={() => (!playing && !tl.active && tl.setActive(v[0].id), setPlaying(!playing))} aria-pressed={playing}>
               {playing ? "■ Berhenti" : "▶ Putar"}
             </button>
@@ -236,13 +235,7 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
                       <small>
                         {p.mulai}{p.selesai && `–${p.selesai} (${dur(minutes(p.selesai) - minutes(p.mulai))})`} · {p.tujuan}
                       </small>
-                      {(p.penerima.length > 0 || p.kontak) && (
-                        <small>
-                          {p.penerima.length > 0 && `${p.penerima.length} orang: ${p.penerima.slice(0, 2).map((x) => x.nama).join(", ")}${p.penerima.length > 2 ? ", …" : ""}`}
-                          {p.penerima.length > 0 && p.kontak && " · "}
-                          {p.kontak && `kontak ${p.kontak.nama}`}
-                        </small>
-                      )}
+                      {p.kontak && <small>kontak {p.kontak.nama}</small>}
                     </span>
                   </button>
                 </li>

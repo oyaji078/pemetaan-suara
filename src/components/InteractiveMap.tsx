@@ -132,7 +132,7 @@ export function InteractiveMap(props: Props) {
               </span>
               {stat ? (
                 <p>
-                  {fmt(stat.total)} pendukung
+                  {fmt(stat.total)} relawan
                 </p>
               ) : (
                 <p>Belum ada data statistik</p>

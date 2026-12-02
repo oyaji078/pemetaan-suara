@@ -45,7 +45,7 @@ export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
           <strong>{region.name}</strong>
         </span>
         <span className={`level-pill ${status ?? "kosong"}`}>
-          {stat ? `${fmt(stat.total)} pendukung · ${STATUS_LABEL[status!]}` : "Belum ada data"}
+          {stat ? `${fmt(stat.total)} relawan · ${STATUS_LABEL[status!]}` : "Belum ada data"}
         </span>
         <i className="detail-toggle">
           <Icon name="chevron" size={18} />
@@ -72,7 +72,7 @@ export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
               </div>
             </dl>
             <p className="detail-note">
-              Pendukung yang sudah terverifikasi
+              Relawan yang sudah terdata
               {region.level < 4 && `, agregat dari ${stat.count} desa/kelurahan yang punya data`}. Status: {fmt(stat.percent)}% dari wilayah terbanyak di tingkat ini.
             </p>
           </>

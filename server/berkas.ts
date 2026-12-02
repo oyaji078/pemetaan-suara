@@ -1,8 +1,9 @@
-import { createHash, randomBytes } from "node:crypto"
+import { createHash } from "node:crypto"
 import type { Context, Hono } from "hono"
 import { can, inScope, type User } from "../shared/perm.ts"
 import type { Audit } from "./audit.ts"
 import type { Db } from "./db.ts"
+import { newId } from "./id.ts"
 import type { NikCrypto } from "./nikcrypto.ts"
 
 type Deps = { db: Db; actor: (c: Context) => Promise<User | null>; nik: NikCrypto; audit: Audit }
@@ -61,7 +62,7 @@ export function mountBerkas(app: Hono, { db, actor, nik, audit }: Deps) {
       const n = Number((await db.all("SELECT COUNT(*) AS n FROM berkas WHERE penerima_id = ? AND jenis = 'dokumen'", [p.id]))[0].n)
       if (n >= MAKS_DOKUMEN) return bad(c, `Maksimal ${MAKS_DOKUMEN} dokumen per data.`)
     } else await db.run("DELETE FROM berkas WHERE penerima_id = ? AND jenis = ?", [p.id, jenis]) // satu per jenis: yang baru menggantikan
-    const id = `b${Date.now().toString(36)}${randomBytes(4).toString("hex")}`
+    const id = newId("b")
     const nama = (c.req.query("nama") ?? "").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 80) || `${jenis}.${tipe.ext}`
     await db.run("INSERT INTO berkas (id, penerima_id, jenis, nama_asli, mime, bytes, sha256, data, dibuat_oleh, dibuat_pada) VALUES (?,?,?,?,?,?,?,?,?,?)", [
       id, p.id, jenis, nama, tipe.mime, buf.length, createHash("sha256").update(buf).digest("hex"), SENSITIF.has(jenis) ? nik.encryptBytes(buf) : buf, me.id, new Date().toISOString(),

@@ -84,7 +84,7 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
     setBusy(true)
     try {
       if (file.size > 15 * 1024 * 1024) throw new Error("Berkas terlalu besar (maks. 15 MB).")
-      const s = (await readWorkbook(await file.arrayBuffer())).filter((x) => x.rows.length > 1)
+      const s = (await readWorkbook(await file.arrayBuffer())).filter((x) => x.rows.length > 1 || detectHeaderRow(x.rows) < 0)
       if (!s.length) throw new Error("Tidak ada lembar yang berisi data.")
       const idx = s.reduce((b, x, i) => (x.rows.length > s[b].rows.length ? i : b), 0)
       if (s[idx].rows.length > MAX_ROWS + 1) throw new Error(`Maksimal ${fmt(MAX_ROWS)} baris per impor. Pecah berkasnya.`)
@@ -106,7 +106,7 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
 
   async function toCheck() {
     setError(null)
-    if (saveTpl && tplName.trim()) {
+    if (saveTpl && headerRow >= 0 && tplName.trim()) {
       const { data: r } = await api("POST", "/api/impor/format", { nama: tplName.trim(), mapping: templateOf(headers, mapping) })
       if (r.error) return setError(r.error)
     }
@@ -232,13 +232,13 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
             {sheets.length > 1 && (
               <select aria-label="Lembar" value={sheetIdx} onChange={(e) => applySheet(sheets, Number(e.target.value), templates)}>
                 {sheets.map((s, i) => (
-                  <option key={s.name} value={i}>Lembar: {s.name} ({s.rows.length - 1} baris)</option>
+                  <option key={s.name} value={i}>Lembar: {s.name} ({s.rows.length - 1 - detectHeaderRow(s.rows)} baris)</option>
                 ))}
               </select>
             )}
             <label className="ad-inline">
-              Judul ada di baris
-              <input type="number" min={1} max={Math.min(sheet.rows.length - 1, 30)} value={headerRow + 1} onChange={(e) => applySheet(sheets, sheetIdx, templates, Math.max(0, Math.min(sheet.rows.length - 2, Number(e.target.value) - 1)))} />
+              Judul ada di baris (0 = tanpa judul)
+              <input type="number" min={0} max={Math.min(sheet.rows.length - 1, 30)} value={headerRow + 1} onChange={(e) => applySheet(sheets, sheetIdx, templates, Math.max(-1, Math.min(sheet.rows.length - 2, Number(e.target.value) - 1)))} />
             </label>
           </div>
           {tplUsed && <p className="ad-info">Memakai templat tersimpan: <b>{tplUsed}</b>.</p>}
@@ -267,13 +267,13 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
           {dupFields.length > 0 && <p className="ad-warn">Dipakai di lebih dari satu kolom: {dupFields.map((f) => FIELD_LABEL[f]).join(", ")}. Hanya nilai dari kolom pertama yang terisi yang dipakai.</p>}
 
           <section className="ad-card">
-            <label className="ad-consent">
+            {headerRow >= 0 && <label className="ad-consent">
               <input type="checkbox" checked={saveTpl} onChange={(e) => setSaveTpl(e.target.checked)} />
               Simpan pemetaan ini sebagai templat (dikenali otomatis untuk berkas dengan judul kolom yang sama)
-            </label>
-            {saveTpl && <input className="ad-tplname" value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Nama templat, mis. Format Dinas Pendidikan" maxLength={80} aria-label="Nama templat" />}
+            </label>}
+            {headerRow >= 0 && saveTpl && <input className="ad-tplname" value={tplName} onChange={(e) => setTplName(e.target.value)} placeholder="Nama templat, mis. Format Dinas Pendidikan" maxLength={80} aria-label="Nama templat" />}
             {error && <p className="ad-error" role="alert">{error}</p>}
-            <button className="ad-primary" disabled={missing.length > 0 || (saveTpl && !tplName.trim())} onClick={toCheck}>
+            <button className="ad-primary" disabled={missing.length > 0 || (headerRow >= 0 && saveTpl && !tplName.trim())} onClick={toCheck}>
               Lanjut: periksa data
             </button>
           </section>

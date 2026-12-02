@@ -4,11 +4,11 @@ import { maskHp, normalizeHp, normalizeSosmed, type SosmedKind } from "../shared
 import { can, inScope, type User } from "../shared/perm.ts"
 import type { Audit } from "./audit.ts"
 import type { Db, Row } from "./db.ts"
+import { newId } from "./id.ts"
 import { scopeSql, type DesaInfo } from "./penerima.ts"
 
 type Deps = { db: Db; actor: (c: Context) => Promise<User | null>; desa: Map<string, DesaInfo>; audit: Audit }
 const SOSMED: SosmedKind[] = ["instagram", "facebook", "tiktok"]
-const newId = (p: string) => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
 const isDate = (s: string) => {
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!m) return false

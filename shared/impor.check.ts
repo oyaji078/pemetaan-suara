@@ -28,15 +28,28 @@ const B: Cell[][] = [
 assert.equal(detectHeaderRow(B), 2) // melompati judul dokumen yang hanya satu sel
 assert.deepEqual(fields(autoMap(B[2], B.slice(3), desa)), ["kec", "desa", "nik", "nama", "sekolah", "kelas", "rt", "rw", "hp", "catatan", ""])
 
-// --- Format C: judul tak berguna → ditebak dari isi kolom; nama tak bisa ditebak dan harus dipilih orang ---
+// --- Format C: judul tak berguna → ditebak dari isi kolom, termasuk nama (karena kolom NIK ketemu) ---
 const C: Cell[][] = [
   ["A", "B", "C", "D", "E", "F", "G"],
   ["Budi", "5203071506950001", "081234567890", "004/002", "Pancor", 2026, "SMA"],
   ["Ani", "5203075506960002", "081298765432", "001/003", "Sekarteja", 2026, "SMP"],
   ["Dewi", "5203071506970003", "082111222333", "002/001", "Rakam", 2025, "SMK"],
 ]
-assert.deepEqual(autoMap(C[0], C.slice(1), desa).map((g) => g.how), ["", "isi", "isi", "isi", "isi", "isi", "isi"])
-assert.deepEqual(fields(autoMap(C[0], C.slice(1), desa)), ["", "nik", "hp", "rtrw", "desa", "tahun", "jenjang"])
+assert.deepEqual(autoMap(C[0], C.slice(1), desa).map((g) => g.how), ["isi", "isi", "isi", "isi", "isi", "isi", "isi"])
+assert.deepEqual(fields(autoMap(C[0], C.slice(1), desa)), ["nama", "nik", "hp", "rtrw", "desa", "tahun", "jenjang"])
+
+// --- Berkas tanpa baris judul: orang pertama tidak boleh hilang dianggap judul ---
+const D: Cell[][] = [
+  ["Budi Santoso", "5203071506950001", "Pancor"],
+  ["Siti Aminah", "5203075506960002", "Pancor"],
+  ["Lalu Zaini", "5203071506970003", "Rakam"],
+]
+assert.equal(detectHeaderRow(D), -1)
+assert.deepEqual(fields(autoMap(["", "", ""], D, desa)), ["nama", "nik", "desa"])
+assert.equal(detectHeaderRow([["5203071506950001", "Budi Santoso"], ["5203075506960002", "Siti Aminah"]]), -1) // hanya NIK + nama
+assert.equal(detectHeaderRow([["Nomor Induk Kependudukan", "Warga"], ["5203071506950001", "Budi Santoso"]]), 0) // judul dua kolom tetap judul
+assert.deepEqual(fields(autoMap(["Nomor Induk Kependudukan", "Warga"], [["5203071506950001", "Budi Santoso"]], desa)), ["nik", "nama"])
+assert.deepEqual(fields(autoMap(["X", "Y"], [["Budi Santoso", "Pancor"]], desa)), ["", "desa"]) // tanpa kolom NIK: nama tidak ditebak
 
 // --- Kolom ganda yang cocok dengan satu data hanya dipakai sekali ---
 assert.deepEqual(fields(autoMap(["Nama", "Nama Lengkap", "Nama Orang Tua"], [], desa)), ["nama", "", "wali"])

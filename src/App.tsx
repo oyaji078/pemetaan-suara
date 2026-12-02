@@ -40,6 +40,7 @@ function MapApp() {
   const [category, setCategory] = useState<Category>("semua")
   const [query, setQuery] = useState("")
   const [panelOpen, setPanelOpen] = useState(false)
+  const [mapFull, setMapFull] = useState(false)
   // #/linimasa membuka peta langsung di tab Linimasa (tautan dari halaman Kunjungan); hanya untuk yang sudah masuk.
   const [view, setView] = useState<"Peta" | "Daftar" | "Linimasa">(() => (location.hash === "#/linimasa" ? "Linimasa" : "Peta"))
   const ringkas = useRingkas(!!user)
@@ -120,12 +121,12 @@ function MapApp() {
         <button className="mobile-menu" onClick={() => setPanelOpen(true)} aria-label="Buka panel wilayah">
           <Icon name="menu" />
         </button>
-        <a className="brand" href="#/">
+        <a className="brand" href="#/" aria-label="Jejak Suara, beranda peta">
           <span className="brand-mark">
-            <Icon name="activity" size={22} />
+            <Icon name="paw" size={22} />
           </span>
           <span>
-            suarapeta<span className="brand-dot">.</span>
+            jejak<span className="brand-dot">suara</span>
           </span>
         </a>
         <div className="topbar-location">
@@ -136,7 +137,7 @@ function MapApp() {
           </div>
         </div>
         <a className="login-link" href={user ? "#/panel" : "#/masuk"}>
-          {user ? "Panel" : "Masuk"}
+          <Icon name={user ? "home" : "users"} size={17} /> {user ? "Panel" : "Masuk"}
         </a>
       </header>
 
@@ -150,7 +151,7 @@ function MapApp() {
             <div className="sidebar-head">
               <div>
                 <span className="section-kicker">JELAJAHI PETA</span>
-                <h2>Peta pendukung</h2>
+                <h2>Peta relawan</h2>
               </div>
               <button className="close-mobile" onClick={() => setPanelOpen(false)} aria-label="Tutup panel">
                 <Icon name="x" />
@@ -230,7 +231,7 @@ function MapApp() {
             )}
           </aside>
 
-          <div className={`map-panel ${view === "Linimasa" ? "is-timeline" : ""}`}>
+          <div className={`map-panel ${view === "Linimasa" ? "is-timeline" : ""} ${mapFull ? "map-fullscreen" : ""}`}>
             <div className="map-toolbar">
               <div className="view-switch glass">
                 <button className={view === "Peta" ? "active" : ""} onClick={() => setView("Peta")}>
@@ -248,6 +249,9 @@ function MapApp() {
               <button className="filter-button glass" onClick={() => setPanelOpen(true)}>
                 <Icon name="filter" size={17} /> Wilayah & filter
                 {activeFilters > 0 && <span>{activeFilters}</span>}
+              </button>
+              <button className="map-expand glass" onClick={() => setMapFull((v) => !v)} aria-pressed={mapFull} aria-label={mapFull ? "Keluar dari layar penuh" : "Buka peta layar penuh"}>
+                <Icon name={mapFull ? "x" : "expand"} size={17} /> {mapFull ? "Tutup" : "Layar penuh"}
               </button>
               <Breadcrumb path={path} onChange={setPath} />
             </div>
@@ -269,7 +273,7 @@ function MapApp() {
               <div className="list-view">
                 <div className="list-heading">
                   <div>
-                    <span>SEBARAN PENDUKUNG</span>
+                    <span>SEBARAN RELAWAN</span>
                     <h2>
                       {listed.length} {shownLevel} ditemukan
                     </h2>
@@ -294,13 +298,13 @@ function MapApp() {
                       <strong>{feature.properties.name}</strong>
                       <small>
                         {levelLabel(feature.properties)} ·{" "}
-                        {stat ? `${fmt(stat.total)} pendukung` : user ? "Belum ada data" : "Masuk untuk melihat sebaran"}
+                        {stat ? `${fmt(stat.total)} relawan` : user ? "Belum ada data" : "Masuk untuk melihat sebaran"}
                       </small>
                     </span>
                     {stat && (
                       <span className="row-db">
                         <strong>{fmt(stat.total)}</strong>
-                        <small>pendukung</small>
+                        <small>relawan</small>
                       </span>
                     )}
                     <Icon name="chevron" size={17} />

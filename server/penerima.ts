@@ -7,6 +7,7 @@ import { JENJANG, KONDISI, STATUS, kelengkapan, maskHp, normalizeHp, normalizeKk
 import { can, inScope, type User } from "../shared/perm.ts"
 import type { Audit } from "./audit.ts"
 import type { Db, Row } from "./db.ts"
+import { newId } from "./id.ts"
 import type { NikCrypto } from "./nikcrypto.ts"
 
 export type DesaInfo = { kec: string; kab: string; name: string; kecName: string; kabName: string }
@@ -19,6 +20,13 @@ const MAX: Record<string, [number, string]> = {
   tempat: [80, "Tempat lahir"], dusun: [80, "Dusun"], email: [120, "Email"], nisn: [20, "NISN/NIM"], jurusan: [80, "Jurusan"], alasan: [255, "Alasan status"],
   hubungan: [40, "Hubungan wali"], kerjaWali: [80, "Pekerjaan wali"],
 }
+
+function isUniqueConstraintError(error: unknown) {
+  if (!(error instanceof Error)) return false
+  const dbError = error as Error & { code?: unknown; errno?: unknown; errcode?: unknown }
+  return dbError.code === "ER_DUP_ENTRY" || dbError.errno === 1062 || dbError.errcode === 1555 || dbError.errcode === 2067
+}
+
 // Kolom yang dicatat di riwayat. Yang berisi data pribadi (HP, email, koordinat) hanya dicatat "diubah", tanpa nilainya.
 const RIWAYAT: [col: string, sensitif: boolean][] = [
   ["nama", false], ["alamat", false], ["rt", false], ["rw", false], ["dusun", false], ["desa", false], ["sekolah", false], ["jenjang", false], ["kelas", false], ["program", false],
@@ -142,11 +150,12 @@ export function mountPenerima(app: Hono, { db, actor, desa, nik, audit }: Deps) 
 
     const hash = hashFor(r.info.nik, r.jenis)
     const dup = (await db.all("SELECT id, desa, nama, deleted_at FROM penerima WHERE nik_hash = ?", [hash]))[0]
-    if (dup && dup.id !== id) {
-      const own = inScope(me, dup.desa)
-      const msg = !own ? "NIK ini sudah terdata di wilayah lain." : dup.deleted_at ? `NIK ini ada di Sampah atas nama ${dup.nama}. Pulihkan dari Sampah.` : `NIK ini sudah terdata atas nama ${dup.nama}.`
-      return { error: msg, status: 409, extra: own ? { id: dup.id, sampah: !!dup.deleted_at } : {} }
+    const duplicateResult = (row: Row) => {
+      const own = inScope(me, row.desa)
+      const msg = !own ? "NIK ini sudah terdata di wilayah lain." : row.deleted_at ? `NIK ini ada di Sampah atas nama ${row.nama}. Pulihkan dari Sampah.` : `NIK ini sudah terdata atas nama ${row.nama}.`
+      return { error: msg, status: 409 as const, extra: own ? { id: row.id, sampah: !!row.deleted_at } : {} }
     }
+    if (dup && dup.id !== id) return duplicateResult(dup)
     if (cekMirip && !b.abaikanMirip) {
       const m = (await db.all("SELECT id, desa, nama FROM penerima WHERE jenis = ? AND tgl_lahir = ? AND LOWER(nama) = ? AND deleted_at = '' AND id <> ?", [r.jenis, r.info.lahir, r.nama.toLowerCase(), id ?? ""]))[0]
       if (m) {
@@ -180,16 +189,19 @@ export function mountPenerima(app: Hono, { db, actor, desa, nik, audit }: Deps) 
           const [a, z] = [String(old[col] ?? ""), String(f[col] ?? "")]
           if (a === z) continue
           await db.run("INSERT INTO penerima_riwayat (id, penerima_id, ts, user_id, user_nama, kolom, lama, baru) VALUES (?,?,?,?,?,?,?,?)", [
-            `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, old.id, f.updated_at, me.id, me.nama, col.replace("_mask", ""), sensitif ? "" : a.slice(0, 250), sensitif ? "" : z.slice(0, 250),
+            newId("h"), old.id, f.updated_at, me.id, me.nama, col.replace("_mask", ""), sensitif ? "" : a.slice(0, 250), sensitif ? "" : z.slice(0, 250),
           ])
         }
       } else {
-        id = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`
+        id = newId("p")
         const all = [...keys, "id", "jenis", "sumber", "dibuat_oleh", "dibuat_nama", "created_at", "asal"]
         await db.run(`INSERT INTO penerima (${all.join(", ")}) VALUES (${all.map(() => "?").join(", ")})`, [...Object.values(f), id, r.jenis, r.sumber, me.id, me.nama, f.updated_at, me.role === "superadmin" ? "" : me.scope.join(",").slice(0, 250)])
       }
-    } catch {
-      return { error: "NIK ini sudah terdata.", status: 409 } // balapan dua simpanan bersamaan: UNIQUE nik_hash menolak yang kedua
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) throw error
+      const duplicate = (await db.all("SELECT id, desa, nama, deleted_at FROM penerima WHERE nik_hash = ?", [hash]))[0]
+      if (duplicate && duplicate.id !== id) return duplicateResult(duplicate)
+      throw error
     }
     return { id: id ?? old!.id, pending: luar, desa: r.desa, baru: !old, jenis: r.jenis }
   }
@@ -449,7 +461,7 @@ export function mountPenerima(app: Hono, { db, actor, desa, nik, audit }: Deps) 
       if (!can(me, "pengaturan")) return bad(c, "Hanya Superadmin yang boleh mengubah master program.", 403)
       const p = await programBody(c)
       if (!p.v) return bad(c, p.error ?? "Input tidak valid.")
-      const id: string = method === "post" ? `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` : (c.req.param("id") as string)
+      const id: string = method === "post" ? newId("g") : (c.req.param("id") as string)
       if (method === "put" && !(await db.all("SELECT id FROM program_beasiswa WHERE id = ?", [id])).length) return bad(c, "Program tidak ditemukan.", 404)
       await db.run("REPLACE INTO program_beasiswa (id, nama, tahun, nominal, kuota, aktif, updated_at) VALUES (?,?,?,?,?,?,?)", [id, p.v.nama, p.v.tahun, p.v.nominal, p.v.kuota, p.v.aktif, new Date().toISOString()])
       await audit(c, me, "pengaturan.program", { jenis: "program", id, wilayah: "" })

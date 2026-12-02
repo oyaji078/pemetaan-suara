@@ -37,14 +37,20 @@ export type Issue = { level: "error" | "warn"; msg: string }
 const key = (s: Cell) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "")
 const text = (c: Cell) => String(c ?? "").trim()
 
-/** Baris judul = baris pertama dengan ≥3 sel yang hampir semuanya teks; 0 bila tak ada. Pengguna bisa mengoreksinya. */
+const isNikCell = (v: Cell) => (typeof v === "number" ? v >= 1e15 && v < 1e16 : !!nikFromCell(v).nik || !!nikFromCell(v).rusak)
+
+/** Indeks baris judul; -1 = berkas tanpa judul (baris pertama sudah data). Pengguna bisa mengoreksinya. */
 export function detectHeaderRow(rows: Cell[][]): number {
-  for (let i = 0; i < Math.min(rows.length - 1, 15); i++) {
+  let found = -1 // baris pertama dengan ≥3 sel yang hampir semuanya teks
+  for (let i = 0; i < Math.min(rows.length - 1, 15) && found < 0; i++) {
     const cells = rows[i].filter((c) => text(c) !== "")
     const words = cells.filter((c) => typeof c === "string" && /[A-Za-z]/.test(c) && !/^\d+$/.test(c.trim()))
-    if (cells.length >= 3 && words.length / cells.length >= 0.8) return i
+    if (cells.length >= 3 && words.length / cells.length >= 0.8) found = i
   }
-  return 0
+  // Baris ber-NIK pasti data, jadi judul harus di atasnya: tanpa batas ini orang pertama hilang dianggap judul.
+  const data = rows.slice(0, 16).findIndex((r) => r.some(isNikCell))
+  if (data < 0) return Math.max(found, 0)
+  return found >= 0 && found < data ? found : data - 1
 }
 
 export function jenjangOf(s: string): string {
@@ -57,7 +63,6 @@ export function jenjangOf(s: string): string {
   return ""
 }
 
-const isNikCell = (v: Cell) => (typeof v === "number" ? v >= 1e15 && v < 1e16 : !!nikFromCell(v).nik || !!nikFromCell(v).rusak)
 const SNIFF: [FieldKey, (v: Cell) => boolean][] = [
   ["nik", isNikCell],
   ["hp", (v) => /^(\+?62|0?8)\d{7,12}$/.test(text(v).replace(/[\s.-]/g, ""))],
@@ -108,6 +113,17 @@ export function autoMap(headers: Cell[], sample: Cell[][], desa: DesaLite[]): Gu
       taken.add(top[0])
     }
   })
+
+  // Nama tak punya pola; hanya ditebak bila ada kolom NIK: kolom paling kiri berisi teks huruf yang hampir semuanya berbeda.
+  if (taken.has("nik") && !taken.has("nama")) {
+    const col = headers.findIndex((_, c) => {
+      if (out[c].field) return false
+      const vals = sample.map((r) => text(r[c])).filter(Boolean)
+      const names = vals.filter((v) => /^\p{L}[\p{L} .,'’-]{2,}$/u.test(v) && !desaKeys.has(key(v)) && !kecKeys.has(key(v)))
+      return vals.length > 0 && names.length / vals.length >= 0.8 && new Set(names.map(key)).size / names.length >= 0.8
+    })
+    if (col >= 0) out[col] = { field: "nama", how: "isi" }
+  }
   return out
 }
 

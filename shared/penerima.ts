@@ -2,7 +2,7 @@
 /** Satu register orang: penerima beasiswa dan pendukung (relawan = pendukung). Isian sekolah/program hanya untuk beasiswa. */
 export const JENIS = ["beasiswa", "pendukung"] as const
 export type Jenis = (typeof JENIS)[number]
-export const JENIS_LABEL: Record<Jenis, string> = { beasiswa: "Penerima beasiswa", pendukung: "Pendukung" }
+export const JENIS_LABEL: Record<Jenis, string> = { beasiswa: "Penerima beasiswa", pendukung: "Relawan" }
 export const isJenis = (v: unknown): v is Jenis => (JENIS as readonly unknown[]).includes(v)
 /** Masukan lama "relawan" dianggap pendukung. Bukan jenis dikenal = null. */
 export const toJenis = (v: unknown): Jenis | null => (v === "relawan" ? "pendukung" : isJenis(v) ? v : null)

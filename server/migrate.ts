@@ -1,4 +1,6 @@
 import type { Db } from "./db.ts"
+import { max } from "drizzle-orm"
+import { schemaVersion } from "./schema.ts"
 
 // Migrasi berversi. Tiap langkah dijalankan SEKALI (dicatat di schema_version) dan aman diulang bila terputus di tengah.
 // SQL dibatasi ke subset yang sama untuk SQLite dan MySQL (ADD COLUMN satu per satu, tanpa DEFAULT pada TEXT).
@@ -133,7 +135,9 @@ export const STEPS: Step[] = [
 
 export async function migrate(db: Db) {
   await db.run("CREATE TABLE IF NOT EXISTS schema_version (v INT PRIMARY KEY, applied_at VARCHAR(30) NOT NULL)")
-  const cur = Number((await db.all("SELECT MAX(v) AS v FROM schema_version"))[0]?.v ?? 0)
+  const cur = db.orm
+    ? Number((await db.orm.select({ v: max(schemaVersion.v) }).from(schemaVersion))[0]?.v ?? 0)
+    : Number((await db.all("SELECT MAX(v) AS v FROM schema_version"))[0]?.v ?? 0)
   for (const s of STEPS)
     if (s.v > cur) {
       await s.run(db)

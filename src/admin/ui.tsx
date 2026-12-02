@@ -23,7 +23,7 @@ export function DataTable<T>({ cols, rows, rowKey, rowTone, caption, loading, em
         <thead>
           <tr>
             {cols.map((c) => (
-              <th key={c.key} scope="col" className={c.num ? "num" : undefined}>{c.head}</th>
+              <th key={c.key} scope="col" className={[c.num ? "num" : "", c.className ?? ""].join(" ").trim() || undefined}>{c.head}</th>
             ))}
           </tr>
         </thead>

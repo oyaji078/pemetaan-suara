@@ -4,6 +4,7 @@ import { toJenis, type Jenis } from "../shared/penerima.ts"
 import { can, canManage, type User } from "../shared/perm.ts"
 import type { Audit } from "./audit.ts"
 import type { Db, Row } from "./db.ts"
+import { newId } from "./id.ts"
 import { scopeSql, type DesaInfo } from "./penerima.ts"
 import type { NikCrypto } from "./nikcrypto.ts"
 import { toUser } from "./users.ts"
@@ -26,7 +27,7 @@ const KOLOM_PII = ["NIK", "No. KK", "Tanggal lahir", "No. HP", "Alamat", "RT", "
  */
 export function mountEkspor(app: Hono, { db, actor, nik, audit, desa }: Deps) {
   const bad = (c: Context, error: string, status: 400 | 401 | 403 | 404 | 409 | 429 = 400) => c.json({ error, ...(status === 429 ? { kode: "batas" } : {}) }, status)
-  const nomor = () => `EK-${new Date().getFullYear()}-${randomBytes(3).toString("hex").toUpperCase()}`
+  const nomor = () => `EK-${new Date().getFullYear()}-${randomBytes(6).toString("hex").toUpperCase()}`
 
   async function bangun(pemohon: Pick<User, "role" | "scope">, jenis: Jenis, pii: boolean) {
     const [sc, sp] = scopeSql(pemohon as User)
@@ -74,7 +75,7 @@ export function mountEkspor(app: Hono, { db, actor, nik, audit, desa }: Deps) {
     const baris = await hitung(me, jenis)
     if (baris === 0) return bad(c, "Tidak ada data di wilayah Anda untuk diekspor.")
     if (baris > (langsung ? BATAS_SUPER : BATAS_BIASA)) return bad(c, `Terlalu banyak baris (${baris}). Maksimal ${langsung ? BATAS_SUPER : BATAS_BIASA} per ekspor.`)
-    const id = `e${Date.now().toString(36)}${randomBytes(3).toString("hex")}`
+    const id = newId("e")
     const now = new Date().toISOString()
     const base = [id, nomor(), me.id, me.nama, me.role, JSON.stringify(me.scope), jenis, pii ? 1 : 0, alasan, baris, now]
     if (langsung) {

@@ -5,7 +5,7 @@ import type { Kontak } from "../../shared/kunjungan.ts"
 import { SOSMED_LABEL, type SosmedKind } from "../../shared/penerima.ts"
 import { can, type User } from "../store"
 import { DataTable, Drawer, Pager, Rincian, useConfirm } from "./ui"
-import { unique, useMyDesa } from "./shared"
+import { unique, useKembaliMenutup, useMyDesa } from "./shared"
 
 const SOSMED: SosmedKind[] = ["instagram", "facebook", "tiktok"]
 
@@ -25,6 +25,7 @@ export default function KontakPage({ user }: { user: User }) {
   const places = useMemo(() => new Map((mine ?? []).map((d) => [d.code, d])), [mine])
   const { tanya, dialog } = useConfirm()
   const [detail, setDetail] = useState<Kontak | null>(null)
+  useKembaliMenutup(editing ? "form" : "", () => (setEditing(null), setReload((n) => n + 1)))
 
   useEffect(() => {
     const t = setTimeout(() => (setDq(q.trim()), setPage(1)), 300)

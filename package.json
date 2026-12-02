@@ -10,11 +10,12 @@
     "typecheck": "tsc --noEmit",
     "format": "oxfmt",
     "server": "node server/index.ts",
-    "server:dev": "node --env-file=server/dev.env server/index.ts",
-    "check": "node shared/nik.check.ts && node shared/penerima.check.ts && node shared/ktp.check.ts && node shared/impor.check.ts && node shared/perm.check.ts && node shared/username.check.ts && node shared/geo.check.ts && node scripts/check-geo.mjs --strict && node shared/penduduk.check.ts && node src/data.check.ts && node src/xlsxio.check.ts && node server/app.check.ts"
+    "server:dev": "node --watch --env-file=server/dev.env server/index.ts",
+    "check": "node shared/nik.check.ts && node shared/penerima.check.ts && node shared/ktp.check.ts && node shared/impor.check.ts && node shared/perm.check.ts && node shared/username.check.ts && node shared/geo.check.ts && node scripts/check-geo.mjs --strict && node shared/penduduk.check.ts && node src/data.check.ts && node src/xlsxio.check.ts && node server/id.check.ts && node server/app.check.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
+    "drizzle-orm": "^0.45.4",
     "hono": "^4.13.22",
     "leaflet": "^1.9.4",
     "mysql2": "^3.24.6",

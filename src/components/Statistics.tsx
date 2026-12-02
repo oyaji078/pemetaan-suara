@@ -9,12 +9,12 @@ export function Statistics({ region }: { region: RegionFeature | null }) {
         <span>{region?.properties.name ?? "Seluruh wilayah"}</span>
         {stat ? (
           <strong>
-            {fmt(stat.total)} <small>pendukung</small>
+            {fmt(stat.total)} <small>relawan</small>
           </strong>
         ) : (
           <strong className="empty">Belum ada data</strong>
         )}
-        <em className="safe">Pendukung terverifikasi</em>
+        <em className="safe">Relawan terdata</em>
       </div>
       {stat && (
         <dl className="summary-side">

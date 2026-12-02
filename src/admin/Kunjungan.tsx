@@ -1,15 +1,15 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet"
 import { Icon } from "../Icon"
 import { api } from "../api"
 import { fmt, useDesaIndex, type Desa } from "../data"
 import { desaCenter, locateDesa } from "../geo"
 import { TUJUAN, type Kontak, type Kunjungan as K, type KunjunganInput } from "../../shared/kunjungan.ts"
-import { SOSMED_LABEL, type Penerima, type SosmedKind } from "../../shared/penerima.ts"
+import { SOSMED_LABEL, type SosmedKind } from "../../shared/penerima.ts"
 import { can, type User } from "../store"
 import KontakPage from "./Kontak"
 import { Badge, DataTable, Drawer, Pager, Rincian, useConfirm } from "./ui"
-import { hari, nowHM, shiftDay, todayLocal, unique } from "./shared"
+import { hari, nowHM, shiftDay, todayLocal, unique, useKembaliMenutup } from "./shared"
 
 const SOSMED: SosmedKind[] = ["instagram", "facebook", "tiktok"]
 type Pos = [number, number]
@@ -18,12 +18,13 @@ export default function Kunjungan({ user }: { user: User }) {
   const [tab, setTab] = useState<"kunjungan" | "kontak">(() => (location.hash.endsWith("/kontak") ? "kontak" : "kunjungan")) // #/panel/kunjungan/kontak dari Beranda
   const [editing, setEditing] = useState<K | "baru" | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  useKembaliMenutup(editing ? "form" : "", () => setEditing(null)) // draf tetap disimpan
 
   if (editing) return <Form user={user} initial={editing === "baru" ? null : editing} onDone={(m) => (setEditing(null), setNotice(m ?? null))} />
   return (
     <>
       <div className="ad-head">
-        <div><h1 className="ad-title">{tab === "kunjungan" ? "Kunjungan" : "Kontak person"}</h1><p className="ad-sub">{tab === "kunjungan" ? "Catatan kunjungan lapangan beserta lokasi dan siapa yang ditemui." : "Orang yang bisa dihubungi di tiap desa: nomor, WhatsApp, dan media sosial."}</p></div>
+        <div><h1 className="ad-title">{tab === "kunjungan" ? "Kunjungan" : "Kontak person"}</h1><p className="ad-sub">{tab === "kunjungan" ? "Catatan kunjungan lapangan beserta lokasi, tujuan, dan kontak person." : "Orang yang bisa dihubungi di tiap desa: nomor, WhatsApp, dan media sosial."}</p></div>
         {tab === "kunjungan" && (
           <div className="ad-actions">
             <a className="ad-secondary" href="#/linimasa">
@@ -97,7 +98,7 @@ function Daftar({ user, onEdit }: { user: User; onEdit: (k: K) => void }) {
           { key: "tgl", head: "Waktu", className: "nowrap", cell: (k) => (<><strong>{hari(k.tanggal)}</strong><small>{k.mulai}{k.selesai && `–${k.selesai}`}</small></>) },
           { key: "wil", head: "Lokasi", cell: (k) => { const d = places.get(k.desa); return d ? (<>{d.name}<small>Kec. {d.kecName}, {d.kabName}</small></>) : k.desa } },
           { key: "tuj", head: "Tujuan", cell: (k) => (<><Badge tone="green">{k.tujuan}</Badge>{k.catatan && <small>{k.catatan}</small>}</>) },
-          { key: "ber", head: "Bertemu", cell: (k) => (k.penerima.length || k.kontak ? (<>{k.penerima.map((p) => p.nama).join(", ")}{k.kontak && <small>Kontak: {k.kontak.nama}{k.kontak.jabatan && ` (${k.kontak.jabatan})`}</small>}</>) : <span className="ad-muted">–</span>) },
+          { key: "ber", head: "Kontak person", cell: (k) => k.kontak ? (<>{k.kontak.nama}<small>{k.kontak.jabatan || "Kontak wilayah"}</small></>) : <span className="ad-muted">–</span> },
           { key: "oleh", head: "Dicatat oleh", cell: (k) => k.oleh },
           { key: "aksi", head: <span className="ad-sr">Aksi</span>, className: "aksi", cell: (k) => (
             <div className="ad-actions">
@@ -128,8 +129,7 @@ function Daftar({ user, onEdit }: { user: User; onEdit: (k: K) => void }) {
             ["Desa/kelurahan", places.get(detail.desa)?.name ?? detail.desa], ["Kecamatan", places.get(detail.desa)?.kecName ?? ""], ["Kabupaten/kota", places.get(detail.desa)?.kabName ?? ""],
             ["Koordinat", `${detail.lat}, ${detail.lng}`],
           ]} />
-          <Rincian judul="Yang ditemui" items={[
-            ["Penerima beasiswa", detail.penerima.map((p) => p.nama).join(", ")],
+          <Rincian judul="Kontak person" items={[
             ["Kontak person", detail.kontak ? `${detail.kontak.nama}${detail.kontak.jabatan ? ` (${detail.kontak.jabatan})` : ""}` : ""],
             ["Telepon", detail.kontak?.hp ?? ""],
           ]} />
@@ -150,7 +150,6 @@ type Draft = {
   pos: Pos | null
   source: string
   desa: string
-  penerima: { id: string; nama: string }[]
   kmode: "none" | "ada" | "baru"
   kontakId: string
   kbaru: Record<string, string>
@@ -183,7 +182,6 @@ function FormBody({ user, all, initial, onDone }: { user: User; all: Desa[]; ini
   const byCode = useMemo(() => new Map(all.map((d) => [d.code, d])), [all])
   const [kab, setKab] = useState(byCode.get(desa)?.kab ?? "")
   const [kec, setKec] = useState(byCode.get(desa)?.kec ?? "")
-  const [penerima, setPenerima] = useState(draft?.penerima ?? initial?.penerima ?? [])
   const [kmode, setKmode] = useState<Draft["kmode"]>(draft?.kmode ?? (initial?.kontak ? "ada" : "none"))
   const [kontakId, setKontakId] = useState(draft?.kontakId ?? initial?.kontak?.id ?? "")
   const [kbaru, setKbaru] = useState<Record<string, string>>(draft?.kbaru ?? { nama: "", jabatan: "", hp: "", instagram: "", facebook: "", tiktok: "" })
@@ -200,17 +198,19 @@ function FormBody({ user, all, initial, onDone }: { user: User; all: Desa[]; ini
   const bind = (k: keyof Draft["v"]) => ({ value: v[k], onChange: (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value }) })
 
   // Draf di perangkat: koneksi lapangan sering putus; isian tak hilang sebelum berhasil terkirim.
+  const isian = JSON.stringify({ v, pos, source, desa, kmode, kontakId, kbaru } satisfies Draft)
+  const awal = useRef(isian) // formulir yang belum disentuh tidak boleh menjadi draf
   useEffect(() => {
-    if (initial) return
+    if (initial || isian === awal.current) return
     const t = setTimeout(() => {
       try {
-        localStorage.setItem(draftKey(user), JSON.stringify({ v, pos, source, desa, penerima, kmode, kontakId, kbaru } satisfies Draft))
+        localStorage.setItem(draftKey(user), isian)
       } catch {
         // penyimpanan penuh/diblokir: tidak fatal
       }
     }, 400)
     return () => clearTimeout(t)
-  }, [v, pos, source, desa, penerima, kmode, kontakId, kbaru])
+  }, [v, pos, source, desa, kmode, kontakId, kbaru])
   const clearDraft = () => {
     try {
       localStorage.removeItem(draftKey(user))
@@ -259,7 +259,7 @@ function FormBody({ user, all, initial, onDone }: { user: User; all: Desa[]; ini
     if (!desa || !pos) return setError("Tentukan lokasi: pakai GPS, tunjuk di peta, atau pilih desa.")
     const kontak: KunjunganInput["kontak"] =
       kmode === "ada" && kontakId ? { id: kontakId } : kmode === "baru" && kbaru.nama.trim() ? { nama: kbaru.nama, jabatan: kbaru.jabatan, hp: kbaru.hp, sosmed: { instagram: kbaru.instagram, facebook: kbaru.facebook, tiktok: kbaru.tiktok } } : null
-    const body: KunjunganInput = { ...v, lat: pos[0], lng: pos[1], desa, penerima: penerima.map((p) => p.id), kontak }
+    const body: KunjunganInput = { ...v, lat: pos[0], lng: pos[1], desa, penerima: [], kontak }
     setBusy(true)
     const { status, data } = await api(initial ? "PUT" : "POST", initial ? `/api/kunjungan/${initial.id}` : "/api/kunjungan", body)
     setBusy(false)
@@ -340,9 +340,8 @@ function FormBody({ user, all, initial, onDone }: { user: User; all: Desa[]; ini
       </details>
 
       <details className="ad-details" open>
-        <summary>Yang ditemui</summary>
+        <summary>Kontak person</summary>
         <div>
-          <PenerimaPicker desa={desa} chosen={penerima} onChange={setPenerima} />
           <fieldset className="ad-chips">
             <legend>Kontak person</legend>
             {([["none", "Tanpa kontak"], ["ada", "Yang sudah ada"], ["baru", "Kontak baru"]] as const).map(([m, l]) => (
@@ -379,8 +378,8 @@ function FormBody({ user, all, initial, onDone }: { user: User; all: Desa[]; ini
         </div>
       </details>
 
-      {error && <p className="ad-error" role="alert">{error}</p>}
       <div className="ad-sticky glass">
+        {error && <p className="ad-error" role="alert">{error}</p>}
         <button className="ad-primary" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan"}</button>
         <button className="ad-secondary" type="button" onClick={cancel}>Batal</button>
       </div>
@@ -408,58 +407,4 @@ function Follow({ pos }: { pos: Pos | null }) {
     if (pos) map.setView(pos, Math.max(map.getZoom(), 14))
   }, [pos?.[0], pos?.[1]])
   return null
-}
-
-/** Cari penerima untuk ditandai sebagai "bertemu". Bila desa sudah dipilih, daftar awalnya penerima di desa itu. */
-function PenerimaPicker({ desa, chosen, onChange }: { desa: string; chosen: { id: string; nama: string }[]; onChange: (p: { id: string; nama: string }[]) => void }) {
-  const [q, setQ] = useState("")
-  const [dq, setDq] = useState("")
-  const [onlyDesa, setOnlyDesa] = useState(true)
-  const [found, setFound] = useState<Penerima[]>([])
-  useEffect(() => {
-    const t = setTimeout(() => setDq(q.trim()), 300)
-    return () => clearTimeout(t)
-  }, [q])
-  useEffect(() => {
-    let live = true
-    const p = new URLSearchParams({ limit: "8" })
-    if (dq) p.set("q", dq)
-    if (onlyDesa && desa) p.set("desa", desa)
-    if (!dq && !(onlyDesa && desa)) return setFound([])
-    api<{ rows: Penerima[] }>("GET", `/api/penerima?${p}`).then(({ data }) => live && setFound(data.rows ?? []))
-    return () => {
-      live = false
-    }
-  }, [dq, desa, onlyDesa])
-  const options = found.filter((p) => !chosen.some((c) => c.id === p.id))
-  return (
-    <>
-      <label>Penerima beasiswa yang ditemui
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama…" />
-      </label>
-      {desa && (
-        <label className="ad-consent">
-          <input type="checkbox" checked={onlyDesa} onChange={(e) => setOnlyDesa(e.target.checked)} /> Hanya penerima di desa ini
-        </label>
-      )}
-      {chosen.length > 0 && (
-        <div className="ad-tags">
-          {chosen.map((p) => (
-            <button type="button" key={p.id} onClick={() => onChange(chosen.filter((c) => c.id !== p.id))} aria-label={`Hapus ${p.nama}`}>
-              {p.nama} <Icon name="x" size={12} />
-            </button>
-          ))}
-        </div>
-      )}
-      {options.length > 0 && (
-        <div className="ad-checks">
-          {options.map((p) => (
-            <button type="button" key={p.id} className="ad-pickrow" onClick={() => onChange([...chosen, { id: p.id, nama: p.nama }])}>
-              <Icon name="plus" size={14} /> {p.nama} <small>{p.sekolah}</small>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  )
 }

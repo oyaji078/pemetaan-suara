@@ -19,7 +19,7 @@ type Page = "home" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengatur
 type Item = { hash: string; label: string; short?: string; icon: IconName; page: Page; group: string }
 const BERANDA: Item = { hash: "#/panel", label: "Beranda", icon: "home", page: "home", group: "Ringkasan" }
 const PENERIMA: Item = { hash: "#/panel/penerima", label: "Penerima beasiswa", short: "Beasiswa", icon: "graduation", page: "penerima", group: "Data" }
-const ORANG: Item = { hash: "#/panel/orang", label: "Pendukung", icon: "users", page: "orang", group: "Data" }
+const ORANG: Item = { hash: "#/panel/orang", label: "Relawan", icon: "users", page: "orang", group: "Data" }
 const KUNJUNGAN: Item = { hash: "#/panel/kunjungan", label: "Kunjungan", icon: "calendar", page: "kunjungan", group: "Data" }
 const EKSPOR: Item = { hash: "#/panel/ekspor", label: "Ekspor data", icon: "upload", page: "ekspor", group: "Data" }
 const AKUN: Item = { hash: "#/panel/akun", label: "Akun & peran", icon: "settings", page: "akun", group: "Administrasi" }
@@ -73,6 +73,8 @@ export default function AdminApp({ hash }: { hash: string }) {
   const store = useStore()
   const user = currentUser(store)
   const [lainnya, setLainnya] = useState(false)
+  const [ulang, setUlang] = useState(0) // klik menu yang sedang aktif = kembali ke daftarnya
+  const [ringkas, setRingkas] = useState(() => localStorage.getItem("jejak-suara:sidebar") === "ringkas")
   const sisa = useIdleLogout(!!user)
 
   useEffect(() => {
@@ -81,6 +83,7 @@ export default function AdminApp({ hash }: { hash: string }) {
     if (user && hash === "#/masuk") goto("#/panel")
   }, [store.ready, user, hash])
   useEffect(() => setLainnya(false), [hash])
+  useEffect(() => localStorage.setItem("jejak-suara:sidebar", ringkas ? "ringkas" : "penuh"), [ringkas])
 
   if (!store.ready) return <p className="ad-muted" style={{ padding: 24 }}>Memuat…</p>
   if (!user) return <Login />
@@ -107,19 +110,25 @@ export default function AdminApp({ hash }: { hash: string }) {
   const lainAktif = sisaMenu.includes(current)
   const keluar = async () => (await logout(), goto("#/masuk"))
   const grup = [...new Set(menu.map((m) => m.group))]
+  const pilih = (tujuan: string) => () => {
+    setLainnya(false)
+    if (location.hash === tujuan) setUlang((n) => n + 1)
+  }
 
   return (
-    <div className="ad-app">
+    <div className={`ad-app ${ringkas ? "ad-side-collapsed" : ""}`}>
       {/* Layar lebar: sidebar dengan seluruh menu, dikelompokkan. */}
       <aside className="ad-side" aria-label="Navigasi utama">
-        <a className="ad-brand" href="#/panel" aria-label="Beranda panel suarapeta">suarapeta<span>.</span></a>
+        <button className="ad-brand ad-brand-toggle" onClick={() => setRingkas(!ringkas)} aria-expanded={!ringkas} title={ringkas ? "Tampilkan sidebar" : "Sembunyikan sidebar"}>
+          <span className="ad-brand-mark"><Icon name="paw" size={20} /></span><span className="ad-brand-copy">jejak<strong>suara</strong></span>
+        </button>
         <nav className="ad-side-nav" aria-label="Menu">
           {grup.map((g) => (
             <div key={g} style={{ display: "contents" }}>
               <span className="ad-sep">{g}</span>
               {menu.filter((m) => m.group === g).map((m) => (
-                <a key={m.hash} href={m.hash} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
-                  <Icon name={m.icon} size={18} /> {m.label}
+                <a key={m.hash} href={m.hash} onClick={pilih(m.hash)} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
+                  <Icon name={m.icon} size={18} /> <span className="ad-nav-label">{m.label}</span>
                 </a>
               ))}
             </div>
@@ -137,7 +146,7 @@ export default function AdminApp({ hash }: { hash: string }) {
 
       {/* Ponsel/tablet: bilah atas + tab bawah; menu lainnya muncul sebagai kisi ikon bertulisan. */}
       <header className="ad-top">
-        <a className="ad-brand" href="#/panel" aria-label="Beranda panel suarapeta">suarapeta<span>.</span></a>
+        <a className="ad-brand" href="#/panel" aria-label="Beranda panel Jejak Suara"><span className="ad-brand-mark"><Icon name="paw" size={18} /></span><span className="ad-brand-copy">jejak<strong>suara</strong></span></a>
         <span className={`ad-role ad-role-${user.role}`}>{ROLE_LABEL[user.role]}</span>
         <span className="ad-grow" />
         <a className="ad-iconbtn" href="#/" aria-label="Lihat peta"><Icon name="map" size={18} /></a>
@@ -147,7 +156,7 @@ export default function AdminApp({ hash }: { hash: string }) {
       {lainnya && (
         <div className="ad-sheet" role="menu" aria-label="Menu lainnya">
           {sisaMenu.map((m) => (
-            <a key={m.hash} role="menuitem" href={m.hash} className={m === current ? "on" : ""}>
+            <a key={m.hash} role="menuitem" href={m.hash} onClick={pilih(m.hash)} className={m === current ? "on" : ""}>
               <Icon name={m.icon} size={22} /> {m.label}
             </a>
           ))}
@@ -155,7 +164,7 @@ export default function AdminApp({ hash }: { hash: string }) {
       )}
       <nav className="ad-tabbar" aria-label="Menu">
         {tabs.map((m) => (
-          <a key={m.hash} href={m.hash} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
+          <a key={m.hash} href={m.hash} onClick={pilih(m.hash)} className={m === current ? "on" : ""} aria-current={m === current ? "page" : undefined}>
             <Icon name={m.icon} size={20} /> {m.short ?? m.label}
           </a>
         ))}
@@ -167,7 +176,8 @@ export default function AdminApp({ hash }: { hash: string }) {
       </nav>
 
       <div className="ad-content">
-        <main className="ad-main">{view(current.page, user)}</main>
+        {/* key: Penerima dan Relawan memakai komponen yang sama; tanpa ini formulir yang terbuka ikut pindah menu. */}
+        <main className="ad-main" key={`${hash}:${ulang}`}>{view(current.page, user)}</main>
       </div>
 
       {sisa !== null && (

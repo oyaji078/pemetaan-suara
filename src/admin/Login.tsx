@@ -23,11 +23,17 @@ export default function Login() {
 
   return (
     <main className="ad-login">
+      <section className="ad-login-story" aria-hidden="true">
+        <span className="ad-login-logo"><Icon name="paw" size={34} /></span>
+        <p>DATA WILAYAH NTB</p>
+        <h2>Setiap langkah meninggalkan jejak.</h2>
+        <span>Kelola penerima beasiswa, relawan, dan kunjungan dalam satu peta yang rapi.</span>
+      </section>
       <form className="ad-card glass" onSubmit={submit}>
         <a className="ad-back" href="#/">
           <Icon name="chevron" size={16} /> Kembali ke peta
         </a>
-        <h1>Masuk</h1>
+        <div className="ad-login-title"><span className="ad-brand-mark"><Icon name="paw" size={22} /></span><div><small>JEJAK SUARA</small><h1>Selamat datang</h1></div></div>
         <p className="ad-muted">Untuk superadmin, admin, koordinator, dan pengamat.</p>
 
         <label>

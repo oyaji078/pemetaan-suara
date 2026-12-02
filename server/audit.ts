@@ -1,7 +1,7 @@
-import { randomBytes } from "node:crypto"
 import type { Context, Hono } from "hono"
 import { can, type User } from "../shared/perm.ts"
 import type { Db } from "./db.ts"
+import { newId } from "./id.ts"
 import { scopeSql } from "./penerima.ts"
 
 export type Who = { id: string; nama: string; role: string }
@@ -24,7 +24,7 @@ export function makeAudit(db: Db): Audit {
     await db.run(
       "INSERT INTO audit_log (id, ts, user_id, user_nama, role, aksi, target_jenis, target_id, wilayah, detail, ip, ua) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
       [
-        `a${Date.now().toString(36)}${randomBytes(4).toString("hex")}`, new Date().toISOString(), who?.id ?? "", (who?.nama ?? "").slice(0, 120), who?.role ?? "",
+        newId("a"), new Date().toISOString(), who?.id ?? "", (who?.nama ?? "").slice(0, 120), who?.role ?? "",
         aksi, o.jenis ?? "", o.id ?? "", o.wilayah ?? "", JSON.stringify(o.detail ?? {}).slice(0, 500), ipOf(c), (c?.req.header("user-agent") ?? "").slice(0, 200),
       ],
     )

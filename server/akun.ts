@@ -6,6 +6,7 @@ import { makePassword, usernameFor } from "../shared/username.ts"
 import type { Audit } from "./audit.ts"
 import { hashPassword } from "./auth.ts"
 import type { Db } from "./db.ts"
+import { newId } from "./id.ts"
 import type { DesaInfo } from "./penerima.ts"
 import { toUser, todayIso } from "./users.ts"
 
@@ -45,7 +46,7 @@ export function mountAkun(app: Hono, { db, actor, desa, audit }: Deps) {
     const tambah = cleanIzin(me, i.izin_tambah)
     const cabut = cleanIzin(me, i.izin_cabut).filter((x) => !tambah.includes(x))
     const sandi = makePassword((n) => randomInt(n))
-    const id = `u${Date.now().toString(36)}${randomInt(1e6).toString(36)}`
+    const id = newId("u")
     await db.run(
       "INSERT INTO users (id, nama, username, pass_hash, role, scope, aktif, must_change, created_by, expires_at, hp, catatan, izin_tambah, izin_cabut) VALUES (?,?,?,?,?,?,1,1,?,?,?,?,?,?)",
       [id, nama, username, await hashPassword(sandi), i.role, JSON.stringify(scope), me.id, expires, hp.hp, (i.catatan ?? "").slice(0, 255), JSON.stringify(tambah), JSON.stringify(cabut)],

@@ -131,7 +131,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
     return () => clearTimeout(t)
   }, [nikTerbuka, nikAsli])
 
-  const nikClean = masked ? "" : v.nik.replace(/\s/g, "")
+  const nikClean = masked ? "" : v.nik.replace(/[\s.-]/g, "") // NIK tempelan sering memuat titik/strip
   const info = useMemo(() => (nikClean.length === 16 ? parseNik(nikClean) : null), [nikClean])
   // Pilihan wilayah dibatasi cakupan akun; centang "di luar wilayah saya" membuka seluruh NTB (data tetap masuk, tampil oranye bagi Anda).
   const [luarWilayah, setLuarWilayah] = useState(!!initial && !inScope(user, initial.desa))
@@ -204,15 +204,16 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
       ...(initial ? {} : { jenis, sumber: pf ? ("scan" as const) : ("manual" as const) }),
     }
     const { data } = await api<{ id?: string; pending?: boolean; mirip?: boolean }>(initial ? "PUT" : "POST", initial ? `/api/penerima/${initial.id}` : "/api/penerima", body)
-    if (!data.error && !initial && data.id && (stage.profil || stage.ktp)) {
+    const gagalUnggah: string[] = [] // dibawa ke pesan akhir: formulir ditutup setelah simpan
+    if (!data.error && jenis === "beasiswa" && !initial && data.id && (stage.profil || stage.ktp)) {
       for (const j of ["profil", "ktp"] as const) {
         if (!stage[j]) continue
         setUnggahMsg(`Mengunggah ${j === "profil" ? "foto profil" : "foto KTP"}…`)
         try {
           const r = await unggah(data.id, j, await kompres(stage[j]!, j), stage[j]!.name)
-          if (r.error) setError(`Data tersimpan, tetapi ${j === "profil" ? "foto profil" : "foto KTP"} gagal diunggah: ${r.error} Tambahkan lagi lewat menu Ubah.`)
+          if (r.error) gagalUnggah.push(`${j === "profil" ? "Foto profil" : "Foto KTP"} gagal diunggah: ${r.error}`)
         } catch (e) {
-          setError(`Data tersimpan, tetapi foto gagal diproses: ${e instanceof Error ? e.message : ""}`)
+          gagalUnggah.push(`${j === "profil" ? "Foto profil" : "Foto KTP"} gagal diproses: ${e instanceof Error ? e.message : ""}`)
         }
       }
       setUnggahMsg(null)
@@ -224,11 +225,10 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
       else if (data.id) setDup({ id: data.id })
       return
     }
-    onDone(
-      data.pending
-        ? "Tersimpan di wilayah sesuai alamat KTP. Karena di luar wilayah Anda, data tampil ORANYE di daftar Anda (hanya baca) dan tidak dihitung sebagai pekerjaan Anda; akun wilayah itu melihatnya biru."
-        : "Data tersimpan.",
-    )
+    const pesan = data.pending
+      ? "Tersimpan di wilayah sesuai alamat KTP. Karena di luar wilayah Anda, data tampil ORANYE di daftar Anda (hanya baca) dan tidak dihitung sebagai pekerjaan Anda; akun wilayah itu melihatnya biru."
+      : "Data tersimpan."
+    onDone(gagalUnggah.length ? `${pesan} PERHATIAN: ${gagalUnggah.join(" ")} Tambahkan lagi lewat menu Ubah.` : pesan)
   }
 
   const linkNote = (k: SosmedKind) => {
@@ -236,13 +236,24 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
     return "error" in r ? <small className="ad-field-error">{r.error}</small> : r.url ? <small className="ad-muted">{r.url}</small> : null
   }
 
-  const urut: (typeof tab)[] = ["identitas", "alamat", ...(jenis === "beasiswa" ? (["sekolah"] as const) : []), "kontak", "berkas", ...(initial ? (["riwayat"] as const) : [])]
+  const urut: (typeof tab)[] = ["identitas", "alamat", ...(jenis === "beasiswa" ? (["sekolah"] as const) : []), "kontak", ...(jenis === "beasiswa" ? (["berkas"] as const) : []), ...(initial ? (["riwayat"] as const) : [])]
   return (
     <form className="ad-form ad-pen-form" onSubmit={submit} noValidate>
       <button type="button" className="ad-back" onClick={() => onDone()}>
         <Icon name="chevron" size={16} /> Kembali
       </button>
-      <div className="ad-head"><h1 className="ad-title">{initial ? `Ubah ${initial.nama}` : `Tambah ${JENIS_LABEL[jenis].toLowerCase()}`}</h1></div>
+      <div className={`ad-cv-head ${jenis !== "beasiswa" ? "ad-cv-head-simple" : ""}`}>
+        {jenis === "beasiswa" && <label className="ad-cv-photo" title={initial ? "Kelola foto di tab Foto & berkas" : "Klik untuk memilih foto profil"} onClick={initial ? () => setTab("berkas") : undefined}>
+          {stage.profil ? <img src={URL.createObjectURL(stage.profil)} alt="Pratinjau foto profil" /> : initial?.foto ? <img src={`/api/berkas/${initial.foto}`} alt="Foto profil" /> : <><Icon name="camera" size={25} /><span>Tambah foto</span></>}
+          {!initial && <input type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && setStage({ ...stage, profil: e.target.files[0] }), (e.target.value = ""))} />}
+        </label>}
+        <div className="ad-cv-identity">
+            <span className="ad-eyebrow">{jenis === "beasiswa" ? "PROFIL DATA TERPADU" : "DATA RELAWAN"}</span>
+          <h1 className="ad-title">{initial ? `Ubah ${initial.nama}` : `Tambah ${JENIS_LABEL[jenis].toLowerCase()}`}</h1>
+          <p>{v.nama || "Nama lengkap"} <i /> {info?.ok ? `${info.jk === "L" ? "Laki-laki" : "Perempuan"}, ${info.usia} tahun` : "Identitas akan dikenali dari NIK"}</p>
+          {info?.ok && <div className="ad-cv-tags"><span>{kabName(info.kab ?? "") || "Di luar NTB"}</span>{info.kec && <span>Kec. {kecAll.get(info.kec)}</span>}<span>{info.lahir.split("-").reverse().join("-")}</span></div>}
+        </div>
+      </div>
       {initial && (
         <p className={initial.lengkap === 100 ? "ad-info" : "ad-muted"}>
           Kelengkapan {initial.lengkap}%{initial.kurang.length > 0 && ` · belum diisi: ${initial.kurang.join(", ")}`}
@@ -261,7 +272,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
 
       <div className="ad-formshell">
         <div className="ad-formtabs" role="tablist" aria-label="Bagian formulir">
-          {([["identitas", "Identitas"], ["alamat", "Alamat & lokasi"], ...(jenis === "beasiswa" ? [["sekolah", "Sekolah & beasiswa"]] : []), ["kontak", jenis === "beasiswa" ? "Kontak & keluarga" : "Kontak"], ["berkas", "Foto & berkas"], ...(initial ? [["riwayat", "Riwayat"]] : [])] as [typeof tab, string][]).map(([k, label]) => (
+          {([["identitas", "Identitas"], ["alamat", "Alamat & lokasi"], ...(jenis === "beasiswa" ? [["sekolah", "Sekolah & beasiswa"]] : []), ["kontak", jenis === "beasiswa" ? "Kontak & keluarga" : "Kontak"], ...(jenis === "beasiswa" ? [["berkas", "Foto & berkas"]] : []), ...(initial ? [["riwayat", "Riwayat"]] : [])] as [typeof tab, string][]).map(([k, label]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
           ))}
         </div>
@@ -322,13 +333,6 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
             <div className="ad-nikbuka">
               <button type="button" className="ad-secondary" onClick={bukaKk}>Tampilkan No. KK</button>
               {kkMsg && <small className="ad-muted" role="status">{kkMsg}</small>}
-            </div>
-          )}
-          {mirip && (
-            <div className="ad-warn" role="alert">
-              {error}{" "}
-              {mirip.id && <button type="button" className="ad-linkbtn" onClick={() => onOpen(mirip.id!)}>Lihat data itu</button>}{" "}
-              <button type="button" className="ad-linkbtn" onClick={(e) => submit(e as unknown as FormEvent, true)}>Bukan orang yang sama, tetap simpan</button>
             </div>
           )}
         </div>
@@ -540,7 +544,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
       </section>
       )}
 
-      {tab === "berkas" && (
+      {jenis === "beasiswa" && tab === "berkas" && (
         <section className="ad-formpane">
           <h2>Foto &amp; berkas</h2>
           {initial ? (
@@ -594,8 +598,16 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
         </div>
       </div>
 
-      {error && !mirip && <p className="ad-error" role="alert">{error}</p>}
       <div className="ad-formbar">
+        {/* Di dalam bar yang menempel: terlihat dari tab mana pun dan tidak tertutup bar itu sendiri. */}
+        {error && !mirip && <p className="ad-error" role="alert">{error}</p>}
+        {mirip && (
+          <div className="ad-warn" role="alert">
+            {error}{" "}
+            {mirip.id && <button type="button" className="ad-linkbtn" onClick={() => onOpen(mirip.id!)}>Lihat data itu</button>}{" "}
+            <button type="button" className="ad-linkbtn" onClick={(e) => submit(e as unknown as FormEvent, true)}>Bukan orang yang sama, tetap simpan</button>
+          </div>
+        )}
         <button className="ad-secondary" type="button" onClick={() => onDone()}>Batal</button>
         <span className="ad-grow" />
         <button className="ad-secondary" type="button" disabled={tab === "identitas"} onClick={() => setTab(urut[Math.max(0, urut.indexOf(tab) - 1)])}>Sebelumnya</button>

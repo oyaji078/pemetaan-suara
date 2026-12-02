@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { useDesaIndex, type Desa } from "../data"
 import { inScope, type User } from "../store"
 
@@ -17,6 +17,26 @@ export const unique = (list: Desa[], key: "kab" | "kec") => {
 
 export const goto = (hash: string) => {
   location.hash = hash
+}
+
+/** Tombol Kembali peramban menutup sub-layar (formulir, impor, dll.), bukan meninggalkan halaman. `kunci` = "" bila tak ada sub-layar. */
+export function useKembaliMenutup(kunci: string, tutup: () => void) {
+  const ref = useRef(tutup)
+  ref.current = tutup
+  const dibuka = useRef(false)
+  useEffect(() => {
+    if (!kunci) {
+      // ditutup lewat tombol di layar: buang entri riwayat tambahannya
+      if (dibuka.current && history.state?.sub) history.back()
+      dibuka.current = false
+      return
+    }
+    dibuka.current = true
+    if (!history.state?.sub) history.pushState({ sub: true }, "")
+    const pop = () => ref.current()
+    addEventListener("popstate", pop)
+    return () => removeEventListener("popstate", pop)
+  }, [kunci])
 }
 
 export const fmtDate = (iso: string) =>

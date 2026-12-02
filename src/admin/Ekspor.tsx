@@ -11,7 +11,7 @@ type Hasil = { kolom: string[]; rows: (string | number)[][]; info: { nomor: stri
 const STATUS: Record<string, [string, "green" | "orange" | "blue" | "red" | undefined]> = {
   menunggu: ["Menunggu persetujuan", "orange"], disetujui: ["Disetujui", "green"], ditolak: ["Ditolak", "red"], kedaluwarsa: ["Kedaluwarsa", undefined], langsung: ["Langsung", "blue"],
 }
-const JENIS = { pendukung: "Pendukung", beasiswa: "Penerima beasiswa" } as const
+const JENIS = { pendukung: "Relawan", beasiswa: "Penerima beasiswa" } as const
 
 /** Unduh data dengan lembar "Info unduhan" (pengunduh, waktu, alasan, nomor) dan penjaga rumus: sel diawali = + - @ diberi tanda kutip. */
 async function simpan(h: Hasil, jenis: string) {
@@ -108,7 +108,7 @@ export default function Ekspor({ user }: { user: User }) {
             <label>
               Data yang diekspor
               <select value={jenis} onChange={(e) => setJenis(e.target.value as typeof jenis)}>
-                <option value="pendukung">Pendukung</option>
+                <option value="pendukung">Relawan</option>
                 <option value="beasiswa">Penerima beasiswa</option>
               </select>
             </label>
