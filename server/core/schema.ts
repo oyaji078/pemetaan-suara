@@ -33,6 +33,9 @@ export const users = mysqlTable("users", {
   catatan: varchar("catatan", { length: 255 }).notNull().default(""),
   izinTambah: varchar("izin_tambah", { length: 600 }).notNull().default("[]"),
   izinCabut: varchar("izin_cabut", { length: 600 }).notNull().default("[]"),
+  totp: varchar("totp", { length: 200 }).notNull().default(""), // tersandi; kosong = dua langkah tidak aktif
+  totpCalon: varchar("totp_calon", { length: 200 }).notNull().default(""),
+  totpPakai: bigint("totp_pakai", { mode: "number" }).notNull().default(0),
 })
 
 export const sessions = mysqlTable("sessions", {

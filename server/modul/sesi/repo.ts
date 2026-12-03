@@ -32,6 +32,12 @@ export class SesiRepo {
   async userById(id: string) {
     return (await this.orm.select().from(users).where(eq(users.id, id)))[0]
   }
+  segel(teks: string) {
+    return this.kunci.segel(teks)
+  }
+  bukaTeks(teks: string) {
+    return this.kunci.buka(teks)
+  }
   async ubahUser(id: string, isi: Partial<typeof users.$inferInsert>) {
     await this.orm.update(users).set(isi).where(eq(users.id, id))
   }

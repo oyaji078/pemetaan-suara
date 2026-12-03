@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { api } from "../api"
 import { ROLE_LABEL, logout, type User } from "../store"
 import { Aktivitas } from "./Akun"
+import DuaFaktor from "./DuaFaktor"
 import GantiSandi from "./GantiSandi"
 import { goto, useMyDesa, waktuRelatif, wilayahText } from "./shared"
 
@@ -48,6 +49,8 @@ export default function AkunSaya({ user }: { user: User }) {
         <h2 className="ad-title">Ganti kata sandi</h2>
         <GantiSandi username={user.username} />
       </section>
+
+      <DuaFaktor />
 
       <section className="ad-card glass">
         <h2 className="ad-title">Perangkat yang sedang masuk</h2>

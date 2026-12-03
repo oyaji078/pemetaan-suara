@@ -56,10 +56,10 @@ if (typeof window !== "undefined") {
 // ---------------------------------------------------------------------------
 export type LoginResult = { error: string | null; kode?: string; mustChange?: boolean }
 
-/** Masuk. `kode`: salah | terkunci | nonaktif | kedaluwarsa. */
-export async function login(username: string, password: string): Promise<LoginResult> {
+/** Masuk. `kode` balasan: salah | terkunci | nonaktif | kedaluwarsa | butuh-otp. */
+export async function login(username: string, password: string, kode = ""): Promise<LoginResult> {
   try {
-    const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username, password }) })
+    const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username, password, kode }) })
     const json = await res.json().catch(() => ({}))
     if (json.error) return { error: json.error, kode: json.kode }
     if (!res.ok) return { error: "Terjadi kesalahan di server. Coba lagi." }

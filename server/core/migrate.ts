@@ -228,6 +228,13 @@ export const STEPS: Step[] = [
       await addCol(db, "ekspor", "saring TEXT")
     },
   },
+  {
+    // Verifikasi dua langkah: rahasia TOTP tersandi, calon rahasia saat mendaftar, dan langkah waktu terakhir (kode tak bisa dipakai ulang).
+    v: 15,
+    run: async (db) => {
+      for (const c of ["totp VARCHAR(200) NOT NULL DEFAULT ''", "totp_calon VARCHAR(200) NOT NULL DEFAULT ''", "totp_pakai BIGINT NOT NULL DEFAULT 0"]) await addCol(db, "users", c)
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

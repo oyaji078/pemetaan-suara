@@ -2,7 +2,7 @@
 import { checkPassword } from "../../../shared/username.ts"
 import type { User } from "../../../shared/perm.ts"
 import type { AuditOpts, Who } from "../../core/audit.ts"
-import { hashPassword, newToken, tokenHash, verifyPassword } from "../../auth.ts"
+import { cekTotp, hashPassword, newToken, rahasiaTotp, tokenHash, verifyPassword } from "../../auth.ts"
 import { antrean } from "../../core/antre.ts"
 import { gagal, type Gagal } from "../../core/hasil.ts"
 import { kedaluwarsa, toUser } from "../../users.ts"
@@ -18,6 +18,8 @@ const DUMMY_HASH = "s1$00000000000000000000000000000000$000000000000000000000000
 export type GagalMasuk = Gagal & { extra: { kode: string; menit?: number } }
 const tolak = (error: string, status: Gagal["status"] | 403, extra: GagalMasuk["extra"]): GagalMasuk => ({ error, status, extra })
 export type Catat = (who: Who, aksi: string, o: AuditOpts) => Promise<void>
+type Baris = NonNullable<Awaited<ReturnType<SesiRepo["userByUsername"]>>>
+const kunciPesan = (sampai: number) => `Akun dikunci karena terlalu banyak salah sandi atau kode. Coba lagi dalam ${Math.ceil((sampai - Date.now()) / 60_000)} menit.`
 
 export class SesiService {
   repo: SesiRepo
@@ -40,11 +42,20 @@ export class SesiService {
   }
 
   /** Satu percobaan pada satu waktu per nama pengguna, jadi tebakan serentak tidak menyalip hitungan penguncian. */
-  masuk(username: string, password: string, klien: { ua: string; ip: string }, catat: Catat) {
-    return this.antre(username, () => this.cobaMasuk(username, password, klien, catat))
+  masuk(username: string, password: string, klien: { ua: string; ip: string }, catat: Catat, kode = "") {
+    return this.antre(username, () => this.cobaMasuk(username, password, klien, catat, kode))
   }
 
-  private async cobaMasuk(username: string, password: string, klien: { ua: string; ip: string }, catat: Catat): Promise<GagalMasuk | { token: string; mustChange: boolean }> {
+  /** Sandi atau kode salah: dihitung; yang kelima mengunci akun 15 menit. */
+  private async salah(row: Baris) {
+    const now = Date.now()
+    const n = (row.lockedUntil && row.lockedUntil <= now ? 0 : row.failed) + 1 // kunci yang sudah lewat = mulai hitung dari nol
+    const kunci = n >= LOCK_AFTER
+    await this.repo.ubahUser(row.id, { failed: kunci ? 0 : n, lockedUntil: kunci ? now + LOCK_MS : 0 })
+    return kunci
+  }
+
+  private async cobaMasuk(username: string, password: string, klien: { ua: string; ip: string }, catat: Catat, kode: string): Promise<GagalMasuk | { token: string; mustChange: boolean }> {
     const row = await this.repo.userByUsername(username)
     const wilayah: string = row ? (JSON.parse(row.scope)[0] ?? "") : ""
     const who: Who = row ? { id: row.id, nama: row.nama, role: row.role } : { id: "", nama: username.slice(0, 60), role: "" }
@@ -67,15 +78,20 @@ export class SesiService {
       await catat(who, "login.terkunci", sasaran)
       return tolak(`Akun dikunci karena terlalu banyak salah sandi. Coba lagi dalam ${menit} menit, atau minta atasan membuka kuncinya.`, 429, { kode: "terkunci", menit })
     }
-    if (!(await verifyPassword(password, row.passHash))) {
-      const n = (row.lockedUntil && row.lockedUntil <= now ? 0 : row.failed) + 1 // kunci yang sudah lewat = mulai hitung dari nol
-      const kunci = n >= LOCK_AFTER
-      await this.repo.ubahUser(row.id, { failed: kunci ? 0 : n, lockedUntil: kunci ? now + LOCK_MS : 0 })
+    const gagalHitung = async (pesan: string) => {
+      const kunci = await this.salah(row)
       await catat(who, kunci ? "login.terkunci" : "login.gagal", sasaran)
-      return kunci ? tolak("Terlalu banyak salah sandi. Akun dikunci 15 menit.", 429, { kode: "terkunci", menit: 15 }) : tolak("Nama pengguna atau kata sandi salah.", 401, { kode: "salah" })
+      return kunci ? tolak("Terlalu banyak salah sandi. Akun dikunci 15 menit.", 429, { kode: "terkunci", menit: 15 }) : tolak(pesan, 401, { kode: "salah" })
     }
+    if (!(await verifyPassword(password, row.passHash))) return gagalHitung("Nama pengguna atau kata sandi salah.")
     if (!row.aktif) return tolak("Akun ini dinonaktifkan. Hubungi atasan Anda.", 403, { kode: "nonaktif" })
     if (kedaluwarsa(row)) return tolak("Masa berlaku akun ini sudah habis. Hubungi atasan Anda.", 403, { kode: "kedaluwarsa" })
+    if (row.totp) {
+      if (!kode) return tolak("Masukkan kode 6 angka dari aplikasi autentikator.", 401, { kode: "butuh-otp" })
+      const langkah = cekTotp(this.repo.bukaTeks(row.totp), kode)
+      if (!langkah || langkah <= row.totpPakai) return gagalHitung("Kode autentikator salah atau sudah dipakai.")
+      await this.repo.ubahUser(row.id, { totpPakai: langkah })
+    }
 
     const token = newToken()
     await this.repo.ubahUser(row.id, { failed: 0, lockedUntil: 0, lastLogin: new Date().toISOString() })
@@ -98,6 +114,45 @@ export class SesiService {
     await this.repo.ubahUser(me.id, { passHash: await hashPassword(baru), mustChange: 0 })
     await this.repo.tutupLain(me.id, tokenHash(token))
     return { ok: true }
+  }
+
+  // ---- verifikasi dua langkah milik sendiri ----
+  async statusDua(me: User) {
+    return { aktif: !!(await this.repo.userById(me.id)).totp }
+  }
+  /** Sandi/kode diperiksa satu per satu dan dihitung seperti salah masuk, jadi sesi curian tak bisa menebak sepuasnya. */
+  private denganAkun<T>(me: User, kerja: (row: Baris) => Promise<T | Gagal>) {
+    return this.antre<T | Gagal>(me.username, async () => {
+      const row = await this.repo.userById(me.id)
+      return row.lockedUntil > Date.now() ? gagal(kunciPesan(row.lockedUntil), 429) : kerja(row)
+    })
+  }
+  mulaiDua(me: User, sandi: string) {
+    return this.denganAkun(me, async (row) => {
+      if (row.totp) return gagal("Verifikasi dua langkah sudah aktif.", 409)
+      if (!(await verifyPassword(sandi, row.passHash))) return (await this.salah(row), gagal("Kata sandi salah."))
+      const rahasia = rahasiaTotp()
+      await this.repo.ubahUser(me.id, { totpCalon: this.repo.segel(rahasia) })
+      return { rahasia, uri: `otpauth://totp/Jejak%20Suara:${encodeURIComponent(me.username)}?secret=${rahasia}&issuer=Jejak%20Suara` }
+    })
+  }
+  aktifkanDua(me: User, kode: string, token: string) {
+    return this.denganAkun(me, async (row) => {
+      if (!row.totpCalon) return gagal("Mulai pendaftaran dulu.")
+      const langkah = cekTotp(this.repo.bukaTeks(row.totpCalon), kode)
+      if (!langkah) return (await this.salah(row), gagal("Kode tidak cocok. Periksa jam ponsel Anda."))
+      await this.repo.ubahUser(me.id, { totp: row.totpCalon, totpCalon: "", totpPakai: langkah, failed: 0 })
+      await this.repo.tutupLain(me.id, tokenHash(token))
+      return { ok: true as const }
+    })
+  }
+  matikanDua(me: User, sandi: string, kode: string) {
+    return this.denganAkun(me, async (row) => {
+      if (!row.totp) return gagal("Verifikasi dua langkah tidak aktif.", 409)
+      if (!(await verifyPassword(sandi, row.passHash)) || !cekTotp(this.repo.bukaTeks(row.totp), kode)) return (await this.salah(row), gagal("Kata sandi atau kode salah."))
+      await this.repo.ubahUser(me.id, { totp: "", totpCalon: "", totpPakai: 0, failed: 0 })
+      return { ok: true as const }
+    })
   }
 
   async daftar(me: User, token: string) {

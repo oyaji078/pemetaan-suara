@@ -93,6 +93,10 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   mountAntreanKtp(app, { db, actor, nik, audit, fitur, mesin: mesinKtp ?? mesinTesseract(fileURLToPath(new URL("../data/tessdata", import.meta.url))) })
   mountLaporan(app, { db, desa, actor, fitur })
   mountPenerima(app, { svc: penerima, actor, audit })
+  // Sekali saat server mulai lalu tiap hari; tidak berbuat apa-apa selama fiturnya mati. unref: tidak menahan proses tetap hidup.
+  const bersihkan = () => penerima.bersihkanSampah((id, d) => audit(null, { id: "", nama: "sistem", role: "" }, "penerima.hapus-otomatis", { jenis: "penerima", id, wilayah: d })).catch((e) => console.error("hapus otomatis:", (e as Error).name))
+  setTimeout(bersihkan, 60_000).unref()
+  setInterval(bersihkan, 86_400_000).unref()
   mountBerkas(app, { db, actor, nik, audit })
   mountEkspor(app, { db, actor, nik, audit, desa, fitur })
   mountKunjungan(app, { db, actor, desa, audit, nik })

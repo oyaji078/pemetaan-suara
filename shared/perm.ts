@@ -104,4 +104,4 @@ export function canManage(actor: User | Pick<User, "id" | "role" | "scope">, tar
 export const grantable = (actor: Pelaku) => ALL_IZIN.filter((i) => can(actor, i))
 
 /** Rute yang boleh dipanggil Pimpinan; selain ini ditolak, apa pun izin tambahannya. */
-export const bolehPimpinan = (path: string) => /^\/api\/(bootstrap|login|logout|sandi|sesi|laporan|publik)(\/|$)/.test(path)
+export const bolehPimpinan = (path: string) => /^\/api\/(bootstrap|login|logout|sandi|sesi|2fa|laporan|publik)(\/|$)/.test(path)

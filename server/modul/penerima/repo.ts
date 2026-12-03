@@ -63,8 +63,13 @@ export class PenerimaRepo {
     await this.orm.transaction(async (tx) => {
       await tx.delete(penerimaRiwayat).where(eq(penerimaRiwayat.penerimaId, id))
       await tx.delete(kunjunganPenerima).where(eq(kunjunganPenerima.penerimaId, id))
+      await tx.delete(berkas).where(eq(berkas.penerimaId, id)) // foto KTP dan dokumennya ikut hilang
       await tx.delete(penerima).where(eq(penerima.id, id))
     })
+  }
+
+  sampahSebelum(waktu: string) {
+    return this.orm.select({ id: penerima.id, desa: penerima.desa }).from(penerima).where(and(ne(penerima.deletedAt, ""), lt(penerima.deletedAt, waktu))).limit(500)
   }
 
   async daftar(me: User, f: SaringPenerima, limit: number, offset: number) {

@@ -4,6 +4,10 @@ import { readdirSync, readFileSync } from "node:fs"
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core"
 import * as skema from "./core/schema.ts"
 import { createApp } from "./app.ts"
+import { totp } from "./auth.ts"
+import { FiturRepo } from "./modul/fitur/repo.ts"
+import { FiturService } from "./modul/fitur/service.ts"
+import { PenerimaService } from "./modul/penerima/service.ts"
 import { PenerimaRepo } from "./modul/penerima/repo.ts"
 import { dbUji, migrate, openDb } from "./core/db.ts"
 import { seed } from "./seed.ts"
@@ -947,7 +951,7 @@ assert.equal((await call("GET", `/api/penerima/${bersls.id}`, koor2)).sls, slsPa
 
 // ===================== feature flag: server menolak, bukan hanya menyembunyikan =====================
 const atur = (cookie: string | undefined, kode: string, aktif: unknown) => call("PUT", `/api/fitur/${kode}`, cookie, { aktif })
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false })
 assert.deepEqual((await boot()).fitur, { halaman_publik: false })
 assert.equal((await atur(admin2, "scan_ktp", false)).status, 403)
 assert.equal((await call("GET", "/api/fitur", admin2)).status, 403)
@@ -955,7 +959,7 @@ assert.equal((await atur(undefined, "scan_ktp", false)).status, 401)
 assert.equal((await atur(sa, "tidak_ada", false)).status, 404)
 assert.equal((await atur(sa, "scan_ktp", "false")).status, 400)
 assert.equal((await atur(sa, "scan_ktp", false)).error, null)
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false })
 assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970102", nama: "Dari Scan", sumber: "scan" }))).status, 403)
 const lewatImpor = await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970102", nama: "Dari Scan", desa: PANCOR, sumber: "scan" }] })
 assert.equal(lewatImpor.hasil[0].ok, false)
@@ -970,7 +974,7 @@ assert.equal((await call("POST", "/api/impor/format", koor2, { nama: "x", mappin
 assert.equal((await atur(sa, "impor_excel", true)).error, null)
 assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, true)
 const daftarFitur = (await call("GET", "/api/fitur", sa)).rows
-assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false]])
+assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false], ["hapus_otomatis", false, false]])
 
 // ===================== halaman beasiswa publik =====================
 assert.equal((await call("GET", "/api/publik/beasiswa")).status, 404) // bawaan mati
@@ -1072,6 +1076,63 @@ const mintaKoor = await mintaBd(koor2, { ids: [...duaId, ...barisBd.filter((r: a
 assert.equal(mintaKoor.error, null)
 assert.equal((await call("GET", "/api/ekspor", koor2)).saya.find((r: any) => r.id === mintaKoor.id).baris, 2)
 assert.equal((await atur(sa, "bank_data", false)).error, null)
+
+// ===================== verifikasi dua langkah =====================
+const duaL = (aksi: string, cookie: string, b: object) => call("POST", `/api/2fa/${aksi}`, cookie, b)
+assert.equal((await call("GET", "/api/2fa", koor2)).aktif, false)
+assert.equal((await duaL("mulai", koor2, { sandi: "salah" })).status, 400)
+const daftarDua = await duaL("mulai", koor2, { sandi: "pancor123" })
+assert.match(daftarDua.uri, /^otpauth:\/\/totp\//)
+const kodeKini = (geser = 0) => totp(daftarDua.rahasia, Math.floor(Date.now() / 30_000) + geser)
+assert.equal((await duaL("aktifkan", koor2, { kode: kodeKini() === "000000" ? "111111" : "000000" })).status, 400)
+assert.equal((await duaL("aktifkan", koor2, { kode: kodeKini(-1) })).error, null)
+assert.equal((await call("GET", "/api/2fa", koor2)).aktif, true)
+assert.ok(!String((await db.all("SELECT totp FROM users WHERE username = 'desa.pancor'"))[0].totp).includes(daftarDua.rahasia)) // tersandi
+assert.ok(!JSON.stringify(await boot(koor2)).includes(daftarDua.rahasia))
+const masukDua = (kode?: string) => call("POST", "/api/login", undefined, { username: "desa.pancor", password: "pancor123", ...(kode ? { kode } : {}) })
+const tanpa = await masukDua()
+assert.deepEqual([tanpa.status, tanpa.kode, tanpa.cookie], [401, "butuh-otp", undefined])
+const kodeBaru = kodeKini()
+assert.equal((await masukDua(kodeBaru)).error, null)
+assert.equal((await masukDua(kodeBaru)).status, 401) // kode yang sama tidak bisa dipakai dua kali
+for (let i = 0; i < 4; i++) await masukDua("12")
+assert.equal((await masukDua(kodeKini(1))).status, 429) // salah kode ikut mengunci akun
+await db.run("UPDATE users SET failed = 0, locked_until = 0 WHERE username = 'desa.pancor'")
+assert.equal((await duaL("matikan", koor2, { sandi: "pancor123", kode: "12" })).status, 400)
+assert.equal((await duaL("matikan", koor2, { sandi: "pancor123", kode: kodeKini() })).error, null)
+assert.equal((await masukDua()).error, null)
+
+// ===================== hapus permanen dan hapus otomatis membawa berkas =====================
+const buatBuang = async (nik: string) => {
+  const id = (await call("POST", "/api/penerima", sa, { nik, nama: "Akan Dibuang", desa: PANCOR, jenis: "pendukung" })).id!
+  assert.equal((await kirimBerkas(sa, id, "ktp", JPG)).status, 200)
+  assert.equal((await call("DELETE", `/api/penerima/${id}`, sa)).error, null)
+  return id
+}
+const jumlahBerkas = async (id: string) => Number((await db.all("SELECT COUNT(*) AS n FROM berkas WHERE penerima_id = ?", [id]))[0].n)
+const buang1 = await buatBuang("5203070101050081")
+assert.equal((await call("DELETE", `/api/penerima/${buang1}/permanen`, sa)).error, null)
+assert.equal(await jumlahBerkas(buang1), 0)
+const buang2 = await buatBuang("5203070101050082")
+const buang3 = await buatBuang("5203070101050083")
+await db.run("UPDATE penerima SET deleted_at = '2020-01-01T00:00:00.000Z' WHERE id = ?", [buang2])
+const layanan = new PenerimaService(new PenerimaRepo(db.orm, nikc), nikc, new Map(), new FiturService(new FiturRepo(db.orm)))
+assert.equal(await layanan.bersihkanSampah(async () => {}), 0) // fitur mati
+assert.equal((await atur(sa, "hapus_otomatis", true)).error, null)
+assert.equal(await layanan.bersihkanSampah(async () => {}), 1) // hanya yang lebih dari 30 hari
+assert.deepEqual([await jumlahBerkas(buang2), await jumlahBerkas(buang3)], [0, 1])
+assert.equal((await atur(sa, "hapus_otomatis", false)).error, null)
+
+// ===================== semua rute API menolak yang belum masuk =====================
+const TERBUKA = new Set(["/api/health", "/api/bootstrap", "/api/login", "/api/logout", "/api/publik/beasiswa"])
+let diperiksa = 0
+for (const r of app.routes) {
+  if (!r.path.startsWith("/api/") || r.path.includes("*") || r.method === "ALL" || TERBUKA.has(r.path)) continue
+  const res = await app.request(r.path.replace(/:\w+/g, "x"), { method: r.method, headers: { "content-type": "application/json" }, body: r.method === "GET" ? undefined : "{}" })
+  assert.ok([401, 403, 404].includes(res.status), `${r.method} ${r.path} tanpa masuk: ${res.status}`)
+  diperiksa++
+}
+assert.ok(diperiksa > 50, `hanya ${diperiksa} rute diperiksa`)
 
 // header keamanan + health
 const hres = await app.request("/api/health")

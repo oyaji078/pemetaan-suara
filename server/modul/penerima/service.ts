@@ -295,6 +295,17 @@ export class PenerimaService {
     return { id: r.id, desa: r.desa, jenis: r.jenis }
   }
 
+  /** Hapus permanen isi Sampah yang lebih dari 30 hari, hanya bila fiturnya dinyalakan. `catat` dipanggil sebelum tiap penghapusan. */
+  async bersihkanSampah(catat: (id: string, desa: string) => Promise<void>) {
+    if (!(await this.fitur.aktif("hapus_otomatis"))) return 0
+    const rows = await this.repo.sampahSebelum(new Date(Date.now() - 30 * 86_400_000).toISOString())
+    for (const r of rows) {
+      await catat(r.id, r.desa)
+      await this.repo.hapusPermanen(r.id)
+    }
+    return rows.length
+  }
+
   /** Ringkasan untuk Beranda: jumlah menurut jenjang dan status (dalam wilayah pengguna). */
   async ringkas(me: User, jenisMentah: unknown) {
     const jenis = toJenis(jenisMentah) ?? "beasiswa"

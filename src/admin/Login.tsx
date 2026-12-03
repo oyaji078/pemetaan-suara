@@ -10,13 +10,16 @@ export default function Login() {
   const [error, setError] = useState<{ pesan: string; kode?: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [lupa, setLupa] = useState(false)
+  const [kode, setKode] = useState("")
+  const [perluKode, setPerluKode] = useState(false)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
-    const r = await login(username, password)
+    const r = await login(username, password, kode)
     setBusy(false)
+    if (r.kode === "butuh-otp") return setPerluKode(true)
     if (r.error) return setError({ pesan: r.error, kode: r.kode })
     goto("#/panel") // bila sandi masih sementara, panel langsung meminta ganti sandi
   }
@@ -49,6 +52,12 @@ export default function Login() {
             </button>
           </span>
         </label>
+        {perluKode && (
+          <label>
+            Kode 6 angka dari aplikasi autentikator
+            <input value={kode} onChange={(e) => setKode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={7} autoFocus required />
+          </label>
+        )}
         {error && (
           <p className={error.kode === "terkunci" ? "ad-warn" : "ad-error"} role="alert">
             {error.pesan}

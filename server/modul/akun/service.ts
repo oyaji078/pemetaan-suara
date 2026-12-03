@@ -153,7 +153,7 @@ export class AkunService {
     const t = await this.sasaran(me, id)
     if (!t) return gagal(TAK_ADA, 404)
     const sandi = makePassword((n) => randomInt(n))
-    await this.repo.ubahDanKeluarkan(t.id, { passHash: await hashPassword(sandi), mustChange: 1, failed: 0, lockedUntil: 0 })
+    await this.repo.ubahDanKeluarkan(t.id, { passHash: await hashPassword(sandi), mustChange: 1, failed: 0, lockedUntil: 0, totp: "", totpCalon: "" }) // juga jalan keluar bila ponsel autentikator hilang
     return { akun: t, sandi }
   }
   async bukaKunci(me: User, id: string) {
