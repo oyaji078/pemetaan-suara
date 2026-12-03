@@ -52,6 +52,11 @@ export function InteractiveMap(props: Props) {
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [legendOpen, setLegendOpen] = useState(() => window.innerWidth > 900)
   const wrapper = useRef<HTMLDivElement>(null)
+  // Di Linimasa legenda tertutup dulu supaya tidak menutupi titik kunjungan (tetap bisa dibuka lewat tombolnya).
+  const linimasa = !!props.overlays
+  useEffect(() => {
+    if (linimasa) setLegendOpen(false)
+  }, [linimasa])
 
   const focusKey = focus.map((f) => f.properties.code).join()
   const fit = useCallback(() => {

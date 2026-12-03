@@ -9,7 +9,7 @@ Aturan: lapisan routes → service → repo; fitur baru = baris di `shared/fitur
 - [x] A2 Kolom `penerima.nik_asli` (teks biasa, diminta pemilik sebagai jaga-jaga; tidak pernah dikirim lewat API). Migrasi 11.
 - [x] B1 Halaman publik `#/beasiswa` + `/api/publik/beasiswa`: hanya jumlah; nama hanya bila ada persetujuan (`setuju_publik`, diisi di formulir). Fitur `halaman_publik`.
 - [x] B2 `scripts/data-dummy.mjs` (isi dan `--hapus`) di database dev.
-- [ ] B3 Linimasa: bawaan semua kunjungan, daftar bertanggal di samping peta, tidak menutupi legenda.
+- [x] B3 Linimasa: bawaan semua kunjungan, daftar bertanggal di samping peta, tidak menutupi legenda.
 - [x] C1 Peran `pimpinan`: hanya laporan (server menolak semua rute lain).
 - [x] C2 Halaman Laporan: periode + wilayah, pertumbuhan, sebaran, desa belum dikunjungi, kinerja penginput; beasiswa hanya hitungan; cetak/PDF. Fitur `laporan`.
 - [x] C3 Beranda khusus korcam, kordes, pimpinan: tata letak berbeda dari admin.

@@ -338,3 +338,6 @@ main { max-width: 2400px; margin: 0 auto; position: relative; z-index: 2; }
 .publik-link { margin-left: auto; flex: none; min-height: 44px; display: inline-flex; align-items: center; padding: 0 12px; font-size: 13px; font-weight: 700; color: #1d6947; }
 .publik-link + .login-link { margin-left: 0; }
 @media (max-width: 480px) { .publik-link { font-size: 11px; padding: 0 4px; text-align: right; } }
+
+@media (min-width: 901px) { .map-panel.is-timeline .legend { left: 346px; } }
+@media (max-width: 900px) { .map-panel.is-timeline .legend { display: none; } }

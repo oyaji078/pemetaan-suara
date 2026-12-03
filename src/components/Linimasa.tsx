@@ -39,22 +39,24 @@ export function sumRingkas(m: Map<string, Ringkas>, code: string) {
 }
 
 export function useTimeline(enabled: boolean) {
-  const [dari, setDari] = useState(() => shiftDay(todayLocal(), -29))
+  const [dari, setDari] = useState("2020-01-01") // bawaan: semua yang pernah tercatat (batas terawal di server)
   const [sampai, setSampai] = useState(todayLocal)
   const [rows, setRows] = useState<Kunjungan[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [day, setDay] = useState("") // "" = hari terbaru yang ada kunjungannya; "semua" = seluruh rentang
+  const [day, setDay] = useState("semua") // "semua" = seluruh rentang; selain itu satu tanggal
+  const [total, setTotal] = useState(0)
   const [active, setActive] = useState<string | null>(null)
 
   useEffect(() => {
     if (!enabled) return
     let live = true
     setLoading(true)
-    api<{ rows: Kunjungan[] }>("GET", `/api/kunjungan?dari=${dari}&sampai=${sampai}&limit=500`).then(({ data }) => {
+    api<{ rows: Kunjungan[]; total: number }>("GET", `/api/kunjungan?dari=${dari}&sampai=${sampai}&limit=500`).then(({ data }) => {
       if (!live) return
       if (data.error) setError(data.error)
-      else (setError(null), setRows([...data.rows].sort((a, b) => (a.tanggal + a.mulai).localeCompare(b.tanggal + b.mulai))), setActive(null))
+      // hari terbaru di atas; dalam satu hari urut jam, supaya nomor rutenya benar
+      else (setError(null), setTotal(data.total), setRows([...data.rows].sort((a, b) => b.tanggal.localeCompare(a.tanggal) || a.mulai.localeCompare(b.mulai))), setActive(null))
       setLoading(false)
     })
     return () => {
@@ -67,9 +69,9 @@ export function useTimeline(enabled: boolean) {
     for (const r of rows) m.set(r.tanggal, (m.get(r.tanggal) ?? 0) + 1)
     return [...m].map(([tanggal, n]) => ({ tanggal, n })).sort((a, b) => b.tanggal.localeCompare(a.tanggal))
   }, [rows])
-  const selected = day || days[0]?.tanggal || ""
+  const selected = day === "semua" || days.some((d) => d.tanggal === day) ? day : "semua"
   const visible = useMemo(() => rows.filter((r) => selected === "semua" || r.tanggal === selected), [rows, selected])
-  return { dari, setDari, sampai, setSampai, rows, loading, error, days, day: selected, setDay, visible, active, setActive }
+  return { dari, setDari, sampai, setSampai, rows, total, loading, error, days, day: selected, setDay, visible, active, setActive }
 }
 export type Timeline = ReturnType<typeof useTimeline>
 
@@ -209,7 +211,7 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
       {v.length > 0 && (
         <>
           <p className="tl-summary">
-            {v.length} titik · {desaCount} desa{totalKm > 0 && ` · ${fmt(Math.round(totalKm * 10) / 10)} km`}
+            {v.length} titik · {desaCount} desa{totalKm > 0 && ` · ${fmt(Math.round(totalKm * 10) / 10)} km`}{tl.total > tl.rows.length && ` · ${tl.rows.length} terbaru dari ${tl.total}`}
             <button className="tl-play" onClick={() => (!playing && !tl.active && tl.setActive(v[0].id), setPlaying(!playing))} aria-pressed={playing}>
               {playing ? "■ Berhenti" : "▶ Putar"}
             </button>
