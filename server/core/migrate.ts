@@ -203,6 +203,13 @@ export const STEPS: Step[] = [
       for (const r of await db.all("SELECT id, nik_enc FROM penerima WHERE nik_asli = ''")) await db.run("UPDATE penerima SET nik_asli = ? WHERE id = ?", [k.decrypt(String(r.nik_enc)), r.id])
     },
   },
+  {
+    // Persetujuan menampilkan nama di halaman publik (kosong = tidak setuju; isi = waktu persetujuan dicatat).
+    v: 12,
+    run: async (db) => {
+      await addCol(db, "penerima", "setuju_publik VARCHAR(30) NOT NULL DEFAULT ''")
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

@@ -12,6 +12,7 @@ const TINGKAT: Record<Role, { judul: string; isi: string }> = {
   koor_kec: { judul: "Koordinator kecamatan", isi: "Mengelola satu atau beberapa kecamatan dan akun koordinator desa." },
   koor_desa: { judul: "Koordinator desa", isi: "Mengisi data di desa/kelurahan yang ditugaskan." },
   pengamat: { judul: "Pengamat", isi: "Hanya melihat; NIK dan nomor HP tersamar, tanpa tombol ubah." },
+  pimpinan: { judul: "Pimpinan", isi: "Hanya membaca dan mencetak laporan; tidak melihat data perorangan." },
   superadmin: { judul: "Superadmin", isi: "" },
 }
 const LANGKAH = ["Tingkat", "Wilayah", "Data akun", "Ringkasan"]

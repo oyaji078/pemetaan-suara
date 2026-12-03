@@ -34,7 +34,7 @@ export default function Login() {
           <Icon name="chevron" size={16} /> Kembali ke peta
         </a>
         <div className="ad-login-title"><span className="ad-brand-mark"><Icon name="paw" size={22} /></span><div><small>JEJAK SUARA</small><h1>Selamat datang</h1></div></div>
-        <p className="ad-muted">Untuk superadmin, admin, koordinator, dan pengamat.</p>
+        <p className="ad-muted">Untuk superadmin, admin, koordinator, pengamat, dan pimpinan.</p>
 
         <label>
           Nama pengguna

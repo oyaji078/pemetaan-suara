@@ -13,7 +13,7 @@ type Stat = { total: number; tingkat: "kab" | "kec" | "desa" | "rt"; perWilayah:
 const TINGKAT = { kab: "kabupaten/kota", kec: "kecamatan", desa: "desa/kelurahan", rt: "RT" } as const
 type Sorotan = { nikBuka: { nama: string; n: number }[]; loginGagal: { nama: string; n: number }[]; terkunci: number }
 const JENJANG = ["SD", "SMP", "SMA", "SMK", "Kuliah", "-"]
-const PERAN_AKUN: Role[] = ["admin", "koor_kec", "koor_desa", "pengamat"]
+const PERAN_AKUN: Role[] = ["admin", "koor_kec", "koor_desa", "pengamat", "pimpinan"]
 const tgl = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" })
 
 /** Satu kartu KPI: ukuran sama di semua peran (angka, label, keterangan, tautan). */
@@ -86,7 +86,7 @@ export default function Home({ user }: { user: User }) {
 
   return (
     <>
-      <h1 className="ad-title">{user.role === "koor_desa" ? "Desa saya" : `Halo, ${user.nama}`}</h1>
+      <h1 className="ad-title">Halo, {user.nama}</h1>
       <p className="ad-muted">{ROLE_LABEL[user.role]} · {area}</p>
 
       <div className="ad-kpis">
@@ -146,7 +146,7 @@ export default function Home({ user }: { user: User }) {
             {akun ? (
               <>
                 <ul className="ad-recent">
-                  {PERAN_AKUN.filter((r) => akun.perPeran[r] > 0 || (user.role === "superadmin" && r !== "pengamat")).map((r) => (
+                  {PERAN_AKUN.filter((r) => akun.perPeran[r] > 0 || (user.role === "superadmin" && r !== "pengamat" && r !== "pimpinan")).map((r) => (
                     <li key={r}><strong>{akun.perPeran[r]}</strong> {ROLE_LABEL[r]}</li>
                   ))}
                 </ul>
@@ -174,7 +174,7 @@ export default function Home({ user }: { user: User }) {
         )}
       </div>
 
-      {user.role !== "koor_desa" && <Perbandingan desa={desa} ring={ring} />}
+      <Perbandingan desa={desa} ring={ring} />
     </>
   )
 }

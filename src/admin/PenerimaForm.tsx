@@ -49,6 +49,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
     sekolah: initial?.sekolah ?? "", jenjang: initial?.jenjang ?? "", kelas: initial?.kelas ?? "", program: initial?.program ?? "",
     tahun: initial?.tahun ? String(initial.tahun) : "", status: initial?.status ?? "aktif", hp: initial?.hp ?? "", wali: initial?.wali ?? "",
     kk: "",
+    tempat: initial?.tempat ?? "", dusun: initial?.dusun ?? "", email: initial?.email ?? "", nisn: initial?.nisn ?? "", jurusan: initial?.jurusan ?? "",
     nominal: initial?.nominal != null ? String(initial.nominal) : "", mulai: initial?.mulai ?? "", selesai: initial?.selesai ?? "", alasan: initial?.alasan ?? "",
     hubungan: initial?.hubungan ?? "", hpWali: initial?.hpWali ?? "", kerjaWali: initial?.kerjaWali ?? "",
     lat: initial?.lat != null ? String(initial.lat) : "", lng: initial?.lng != null ? String(initial.lng) : "",
@@ -72,6 +73,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
   const [stage, setStage] = useState<{ profil?: File; ktp?: File }>({})
   const [unggahMsg, setUnggahMsg] = useState<string | null>(null)
   const [kondisi, setKondisi] = useState<string[]>(initial?.kondisi ?? [])
+  const [setuju, setSetuju] = useState(initial?.setujuPublik ?? false)
   const [mirip, setMirip] = useState<{ id?: string } | null>(null)
   const [programs, setPrograms] = useState<{ id: string; nama: string; tahun: number | null; nominal: number | null }[]>([])
   const [sekolahSaran, setSekolahSaran] = useState<string[]>([])
@@ -207,6 +209,8 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
       program: v.program, tahun: v.tahun.trim() ? Number(v.tahun) : null, status: v.status as PenerimaInput["status"], hp: v.hp, wali: v.wali,
       catatan: v.catatan, sosmed: { instagram: v.instagram, facebook: v.facebook, tiktok: v.tiktok },
       ...(v.kk.trim() ? { kk: v.kk } : {}),
+      // email tersamar/kosong bagi peran tanpa hak lihat: jangan kirim balik agar tidak menghapus yang tersimpan
+      tempat: v.tempat, dusun: v.dusun, nisn: v.nisn, jurusan: v.jurusan, email: v.email, setujuPublik: setuju,
       nominal: v.nominal.trim() ? Number(v.nominal) : null, mulai: v.mulai, selesai: v.selesai, alasan: v.alasan, hubungan: v.hubungan, hpWali: v.hpWali, kerjaWali: v.kerjaWali,
       kondisi: kondisi as PenerimaInput["kondisi"], lat: v.lat.trim() ? Number(v.lat) : null, lng: v.lng.trim() ? Number(v.lng) : null,
       ...(abaikanMirip ? { abaikanMirip: true } : {}),
@@ -334,6 +338,10 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
             <input {...bind("nama")} autoComplete="off" />
           </label>
           <label>
+            Tempat lahir
+            <input {...bind("tempat")} autoComplete="off" />
+          </label>
+          <label>
             Nomor KK (16 digit)
             <input {...bind("kk")} inputMode="numeric" autoComplete="off" placeholder={initial?.kk ? `${initial.kk} · ketik untuk mengganti` : "Opsional, disimpan terenkripsi"} />
           </label>
@@ -366,6 +374,10 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
               <input {...bind("rw")} inputMode="numeric" maxLength={3} />
             </label>
           </div>
+          <label>
+            Dusun / lingkungan
+            <input {...bind("dusun")} autoComplete="off" />
+          </label>
           <label className="ad-consent full">
             <input type="checkbox" checked={luarWilayah} onChange={(e) => (setLuarWilayah(e.target.checked), !e.target.checked && !all.some((d) => d.code === desa && inScope(user, d.code)) && (setKab(""), setKec(""), setDesa("")))} />
             Alamat KTP orang ini di luar wilayah saya ({unique(all.filter((d) => inScope(user, d.code)), "kab").map((k) => k.label).join(", ") || "-"})
@@ -454,6 +466,16 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
           </label>
           <div className="ad-grid2">
             <label>
+              NISN / NIM
+              <input {...bind("nisn")} autoComplete="off" />
+            </label>
+            <label>
+              Jurusan
+              <input {...bind("jurusan")} autoComplete="off" />
+            </label>
+          </div>
+          <div className="ad-grid2">
+            <label>
               Tahun
               <input {...bind("tahun")} inputMode="numeric" maxLength={4} placeholder="2026" />
             </label>
@@ -486,6 +508,10 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
               <input type="date" {...bind("selesai")} />
             </label>
           </div>
+          <label className="ad-consent full">
+            <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} />
+            Nama dan sekolahnya boleh tampil di halaman beasiswa publik (sudah disetujui yang bersangkutan, atau orang tua/wali bila masih anak)
+          </label>
         </div>
       </section>
       )}
@@ -549,6 +575,10 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
               </fieldset>
             </>
           )}
+          <label>
+            Email
+            <input {...bind("email")} type="email" autoComplete="off" />
+          </label>
           {SOSMED.map((k) => (
             <label key={k}>
               {SOSMED_LABEL[k]}

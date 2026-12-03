@@ -7,12 +7,12 @@ Aturan: lapisan routes → service → repo; fitur baru = baris di `shared/fitur
 ## Urutan
 - [x] A1 Garis batas wilayah terlihat di peta jalan dan citra satelit; favicon baru.
 - [x] A2 Kolom `penerima.nik_asli` (teks biasa, diminta pemilik sebagai jaga-jaga; tidak pernah dikirim lewat API). Migrasi 11.
-- [ ] B1 Halaman publik `#/beasiswa` + `/api/publik/beasiswa`: hanya jumlah; nama hanya bila ada persetujuan (`setuju_publik`, diisi di formulir). Fitur `halaman_publik`.
-- [ ] B2 `scripts/data-dummy.mjs` (isi dan `--hapus`) di database dev.
+- [x] B1 Halaman publik `#/beasiswa` + `/api/publik/beasiswa`: hanya jumlah; nama hanya bila ada persetujuan (`setuju_publik`, diisi di formulir). Fitur `halaman_publik`.
+- [x] B2 `scripts/data-dummy.mjs` (isi dan `--hapus`) di database dev.
 - [ ] B3 Linimasa: bawaan semua kunjungan, daftar bertanggal di samping peta, tidak menutupi legenda.
-- [ ] C1 Peran `pimpinan`: hanya laporan (server menolak semua rute lain).
-- [ ] C2 Halaman Laporan: periode + wilayah, pertumbuhan, sebaran, desa belum dikunjungi, kinerja penginput; beasiswa hanya hitungan; cetak/PDF. Fitur `laporan`.
-- [ ] C3 Beranda khusus korcam, kordes, pimpinan: tata letak berbeda dari admin.
+- [x] C1 Peran `pimpinan`: hanya laporan (server menolak semua rute lain).
+- [x] C2 Halaman Laporan: periode + wilayah, pertumbuhan, sebaran, desa belum dikunjungi, kinerja penginput; beasiswa hanya hitungan; cetak/PDF. Fitur `laporan`.
+- [x] C3 Beranda khusus korcam, kordes, pimpinan: tata letak berbeda dari admin.
 - [ ] D Antrean foto KTP di server (tesseract.js di Node, satu per satu): unggah tersimpan terenkripsi, progres, estimasi, halaman periksa. Fitur `antrean_ktp`.
 - [ ] E Bank Data: semua jenis dalam tabel, pilih kolom, filter, pilih baris, unduh Excel/PDF mengikuti aturan ekspor; impor bisa memilih baris.
 - [ ] F Pengerasan: 2FA TOTP, cadangan yang benar-benar menjalankan dump, hapus otomatis Sampah 30 hari (fitur bawaan mati), cek matriks peran.

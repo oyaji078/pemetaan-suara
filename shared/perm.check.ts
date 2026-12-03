@@ -25,8 +25,8 @@ assert.ok(inScope(amat, SEKARTEJA) && !inScope(amat, PRAYA))
 assert.ok(!inScope(user("kosong", "koor_desa", []), PANCOR)) // tanpa wilayah = tak ke mana pun
 
 // --- siapa boleh membuat peran apa ---
-assert.deepEqual(rolesCreatableBy(sa), ["admin", "koor_kec", "koor_desa", "pengamat"])
-assert.deepEqual(rolesCreatableBy(admin), ["koor_kec", "koor_desa", "pengamat"])
+assert.deepEqual(rolesCreatableBy(sa), ["admin", "koor_kec", "koor_desa", "pengamat", "pimpinan"])
+assert.deepEqual(rolesCreatableBy(admin), ["koor_kec", "koor_desa", "pengamat", "pimpinan"])
 assert.deepEqual(rolesCreatableBy(kec), ["koor_desa"])
 assert.deepEqual(rolesCreatableBy(desa), [])
 assert.deepEqual(rolesCreatableBy(amat), [])
@@ -57,7 +57,7 @@ for (const i of ALL_IZIN) assert.ok(can(sa, i), i) // superadmin selalu punya se
 assert.ok(can(admin, "akun.kelola") && can(admin, "ekspor.setujui") && !can(admin, "ekspor.langsung") && !can(admin, "pengaturan") && !can(admin, "ekspor.pii"))
 assert.ok(can(kec, "verifikasi") && can(kec, "akun.kelola") && !can(kec, "ekspor.setujui"))
 assert.ok(can(desa, "tulis") && !can(desa, "verifikasi") && !can(desa, "akun.kelola") && !can(desa, "log.lihat"))
-assert.ok(ROLES.every((r) => !can(user("x", r, []), "tulis") === (r === "pengamat")))
+assert.ok(ROLES.every((r) => !can(user("x", r, []), "tulis") === (r === "pengamat" || r === "pimpinan")))
 assert.ok(!can(amat, "nik.buka") && !can(amat, "tulis") && !can(amat, "ekspor.ajukan")) // pengamat benar-benar baca-saja
 
 // --- izin per akun: tambah/cabut; superadmin tak bisa dicabut; yang bisa diberikan hanya yang dimiliki pemberi ---

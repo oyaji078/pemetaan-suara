@@ -23,6 +23,7 @@ import { currentUser, useStore } from "./store"
 
 // Halaman masuk/panel dimuat hanya saat dibuka, supaya pengunjung peta tidak mengunduhnya.
 const AdminApp = lazy(() => import("./admin/AdminApp"))
+const Publik = lazy(() => import("./Publik"))
 
 // Wilayah yang dibuka saat aplikasi dimuat (kode BPS: provinsi → kab → kecamatan).
 const START_PATH = ["ID52", "ID5203", "ID5203070"] // NTB → Lombok Timur → Selong
@@ -43,13 +44,14 @@ function MapApp() {
   const [mapFull, setMapFull] = useState(false)
   // #/linimasa membuka peta langsung di tab Linimasa (tautan dari halaman Kunjungan); hanya untuk yang sudah masuk.
   const [view, setView] = useState<"Peta" | "Daftar" | "Linimasa">(() => (location.hash === "#/linimasa" ? "Linimasa" : "Peta"))
-  const ringkas = useRingkas(!!user)
-  const timeline = useTimeline(!!user && view === "Linimasa")
+  const lihatKunjungan = !!user && user.role !== "pimpinan" // server menolak pimpinan
+  const ringkas = useRingkas(lihatKunjungan)
+  const timeline = useTimeline(lihatKunjungan && view === "Linimasa")
   const desaIndex = useDesaIndex()
   const places = useMemo(() => new Map((desaIndex ?? []).map((d) => [d.code, d])), [desaIndex])
   useEffect(() => {
-    if (view === "Linimasa" && store.ready && !user) setView("Peta")
-  }, [view, store.ready, user])
+    if (view === "Linimasa" && store.ready && !lihatKunjungan) setView("Peta")
+  }, [view, store.ready, lihatKunjungan])
   const [sortDesc, setSortDesc] = useState(true)
   const [ready, setReady] = useState(false) // wilayah awal sudah dimuat
 
@@ -136,6 +138,9 @@ function MapApp() {
             <strong>{path.length ? path.map((r) => r.properties.name).slice(-2).join(", ") : "Semua provinsi"}</strong>
           </div>
         </div>
+        {store.fitur.halaman_publik && (
+          <a className="publik-link" href="#/beasiswa">Penerima beasiswa</a>
+        )}
         <a className="login-link" href={user ? "#/panel" : "#/masuk"}>
           <Icon name={user ? "home" : "users"} size={17} /> {user ? "Panel" : "Masuk"}
         </a>
@@ -240,7 +245,7 @@ function MapApp() {
                 <button className={view === "Daftar" ? "active" : ""} onClick={() => setView("Daftar")}>
                   <Icon name="menu" size={17} /> Daftar
                 </button>
-                {user && (
+                {lihatKunjungan && (
                   <button className={view === "Linimasa" ? "active" : ""} onClick={() => setView("Linimasa")}>
                     <Icon name="route" size={17} /> Linimasa
                   </button>
@@ -332,6 +337,12 @@ export default function App() {
     return (
       <Suspense fallback={<p className="ad-muted ad-loading">Memuat…</p>}>
         <AdminApp hash={hash} />
+      </Suspense>
+    )
+  if (hash.startsWith("#/beasiswa"))
+    return (
+      <Suspense fallback={<p style={{ padding: 24 }}>Memuat…</p>}>
+        <Publik />
       </Suspense>
     )
   return <MapApp />

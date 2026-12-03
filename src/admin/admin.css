@@ -34,6 +34,7 @@
 .ad-role-koor_kec { background: #e1f1f1; color: #1c5b5e; }
 .ad-role-koor_desa { background: var(--brand-soft); color: var(--brand); }
 .ad-role-pengamat { background: #ecefed; color: #4a5750; }
+.ad-role-pimpinan { background: #fdf3d6; color: #7a5600; }
 .ad-top .ad-grow { flex: 1; }
 .ad-iconbtn { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; border-radius: var(--r); color: var(--ink-2); font-weight: 600; text-decoration: none; }
 .ad-iconbtn:hover { background: var(--bg); }

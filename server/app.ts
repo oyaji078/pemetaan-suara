@@ -11,8 +11,11 @@ import { mountFitur } from "./modul/fitur/routes.ts"
 import { FiturService } from "./modul/fitur/service.ts"
 import { mountKunjungan } from "./modul/kunjungan/routes.ts"
 import { mountLog } from "./modul/log/routes.ts"
+import { mountLaporan } from "./modul/laporan/routes.ts"
+import { bolehPimpinan } from "../shared/perm.ts"
 import { PenerimaRepo } from "./modul/penerima/repo.ts"
 import { mountPenerima } from "./modul/penerima/routes.ts"
+import { mountPublik } from "./modul/publik/routes.ts"
 import { PenerimaService } from "./modul/penerima/service.ts"
 import { SesiRepo } from "./modul/sesi/repo.ts"
 import { mountSesi, pembacaSesi } from "./modul/sesi/routes.ts"
@@ -63,14 +66,15 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
     if (c.req.method !== "GET" && !unggah && !c.req.header("content-type")?.includes("application/json"))
       return c.json({ error: "Permintaan tidak valid." }, 415)
     const me = await actor(c)
-    if (me?.must_change && !BOLEH_GANTI_SANDI.has(c.req.path)) return c.json({ error: "Ganti kata sandi Anda dulu sebelum melanjutkan.", kode: "ganti-sandi" }, 403)
+    if (me?.must_change && !BOLEH_GANTI_SANDI.has(c.req.path) && !c.req.path.startsWith("/api/publik/")) return c.json({ error: "Ganti kata sandi Anda dulu sebelum melanjutkan.", kode: "ganti-sandi" }, 403)
+    if (me?.role === "pimpinan" && !bolehPimpinan(c.req.path)) return c.json({ error: "Akun pimpinan hanya untuk laporan." }, 403)
     await next()
   })
 
   // Hitungan pendukung sah per desa untuk warna peta: hanya untuk yang sudah masuk, hanya dalam wilayahnya, tanpa data pribadi.
   app.get("/api/bootstrap", async (c) => {
     const me = await actor(c)
-    return c.json({ user: me, orang: me ? await penerima.orangPerDesa(me) : {}, fitur: me ? await fitur.status() : {} })
+    return c.json({ user: me, orang: me ? await penerima.orangPerDesa(me) : {}, fitur: me ? await fitur.status() : { halaman_publik: await fitur.aktif("halaman_publik") } })
   })
   mountSesi(app, { svc: sesi, actor, audit })
 
@@ -80,6 +84,8 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
     return c.json({ error: "Terjadi kesalahan di server. Coba lagi." }, 500)
   })
 
+  mountPublik(app, { db, desa, fitur })
+  mountLaporan(app, { db, desa, actor, fitur })
   mountPenerima(app, { svc: penerima, actor, audit })
   mountBerkas(app, { db, actor, nik, audit })
   mountEkspor(app, { db, actor, nik, audit, desa })

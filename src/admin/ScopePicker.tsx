@@ -27,20 +27,21 @@ export default function ScopePicker({ role, value, onChange, desa, actor, terisi
   const kabs = useMemo(() => unique(mine, "kab"), [mine])
   const [kab, setKab] = useState(kabs.length === 1 ? kabs[0].code : "")
   const [kec, setKec] = useState("")
-  const [tingkat, setTingkat] = useState<"kab" | "kec">("kab") // khusus pengamat
+  const [tingkat, setTingkat] = useState<"kab" | "kec">("kab") // khusus pengamat dan pimpinan
   const kecs = useMemo(() => unique(mine.filter((d) => d.kab === kab), "kec"), [mine, kab])
   const desas = useMemo(() => mine.filter((d) => d.kec === kec), [mine, kec])
   const selectedNames = value.map((c) => ({ c, n: wilayahName(c, desa) }))
 
-  const list = role === "admin" || (role === "pengamat" && tingkat === "kab") ? "kab" : role === "koor_kec" || (role === "pengamat" && tingkat === "kec") ? "kec" : "desa"
+  const bebas = role === "pengamat" || role === "pimpinan" // tingkat wilayahnya dipilih saat dibuat
+  const list = role === "admin" || (bebas && tingkat === "kab") ? "kab" : role === "koor_kec" || (bebas && tingkat === "kec") ? "kec" : "desa"
   const pickKab = (code: string) => (setKab(code), setKec(""), onContext?.(list === "kec" ? code : ""))
   const pickKec = (code: string) => (setKec(code), onContext?.(code))
 
   return (
     <div className="ad-picker2">
-      {role === "pengamat" && (
+      {bebas && (
         <fieldset className="ad-chips">
-          <legend>Tingkat pengamatan</legend>
+          <legend>Tingkat wilayah</legend>
           {(["kab", "kec"] as const).map((t) => (
             <button type="button" key={t} className={tingkat === t ? "on" : ""} onClick={() => (setTingkat(t), onChange([]))}>
               {t === "kab" ? "Kabupaten/kota" : "Kecamatan"}

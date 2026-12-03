@@ -4,7 +4,7 @@ import type { Role } from "./perm.ts"
 export const slug = (s: string) =>
   s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "")
 
-const PREFIX: Record<Role, string> = { superadmin: "super", admin: "admin", koor_kec: "kec", koor_desa: "desa", pengamat: "pengamat" }
+const PREFIX: Record<Role, string> = { superadmin: "super", admin: "admin", koor_kec: "kec", koor_desa: "desa", pengamat: "pengamat", pimpinan: "pimpinan" }
 
 /** kec.selong, desa.pancor, admin.lombok-timur; bentrok → .2, .3 … `taken` berisi username yang sudah ada. */
 export function usernameFor(role: Role, nama: string, taken: Set<string>) {

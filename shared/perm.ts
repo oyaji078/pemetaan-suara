@@ -1,13 +1,14 @@
 // IZIN & WILAYAH — satu-satunya tempat aturan siapa boleh apa. Dipakai frontend (menyembunyikan tombol)
 // dan server (yang sebenarnya menolak). Jangan pernah mengandalkan frontend saja.
-export type Role = "superadmin" | "admin" | "koor_kec" | "koor_desa" | "pengamat"
-export const ROLES: Role[] = ["superadmin", "admin", "koor_kec", "koor_desa", "pengamat"]
+export type Role = "superadmin" | "admin" | "koor_kec" | "koor_desa" | "pengamat" | "pimpinan"
+export const ROLES: Role[] = ["superadmin", "admin", "koor_kec", "koor_desa", "pengamat", "pimpinan"]
 export const ROLE_LABEL: Record<Role, string> = {
   superadmin: "Superadmin",
   admin: "Admin Kabupaten/Kota",
   koor_kec: "Koordinator Kecamatan",
   koor_desa: "Koordinator Desa",
   pengamat: "Pengamat",
+  pimpinan: "Pimpinan",
 }
 
 export type Izin =
@@ -22,6 +23,7 @@ export type Izin =
   | "ekspor.ajukan"
   | "ekspor.setujui"
   | "ekspor.pii" // kolom NIK/KK/HP/alamat lengkap di ekspor
+  | "laporan.lihat" // laporan bergrafik di wilayahnya (angka saja)
   | "pengaturan" // pengaturan global
 export const IZIN_LABEL: Record<Izin, string> = {
   tulis: "Menginput penerima, kunjungan, kontak",
@@ -35,6 +37,7 @@ export const IZIN_LABEL: Record<Izin, string> = {
   "ekspor.ajukan": "Mengajukan unduhan data",
   "ekspor.setujui": "Menyetujui unduhan data",
   "ekspor.pii": "Unduhan memuat NIK/KK/HP utuh",
+  "laporan.lihat": "Melihat laporan",
   pengaturan: "Pengaturan global",
 }
 export const ALL_IZIN = Object.keys(IZIN_LABEL) as Izin[]
@@ -42,10 +45,11 @@ export const ALL_IZIN = Object.keys(IZIN_LABEL) as Izin[]
 // "sendiri": untuk koor_desa, nik.buka dan berkas.sensitif hanya berlaku pada data yang ia buat (dicek di route).
 const DEFAULT: Record<Role, Izin[]> = {
   superadmin: ALL_IZIN,
-  admin: ["tulis", "verifikasi", "hapus", "nik.buka", "berkas.sensitif", "akun.kelola", "log.lihat", "ekspor.ajukan", "ekspor.setujui"],
-  koor_kec: ["tulis", "verifikasi", "hapus", "nik.buka", "berkas.sensitif", "akun.kelola", "log.lihat", "ekspor.ajukan"],
+  admin: ["tulis", "verifikasi", "hapus", "nik.buka", "berkas.sensitif", "akun.kelola", "log.lihat", "ekspor.ajukan", "ekspor.setujui", "laporan.lihat"],
+  koor_kec: ["tulis", "verifikasi", "hapus", "nik.buka", "berkas.sensitif", "akun.kelola", "log.lihat", "ekspor.ajukan", "laporan.lihat"],
   koor_desa: ["tulis", "nik.buka", "berkas.sensitif", "ekspor.ajukan"],
   pengamat: [],
+  pimpinan: ["laporan.lihat"], // server menolak rute lain untuk peran ini (server/app.ts)
 }
 
 export type User = {
@@ -78,7 +82,7 @@ export function can(u: Pelaku, izin: Izin) {
 
 /** Kode wilayah: ID+4 digit = kabupaten (6 karakter), +3 = kecamatan (9), +3 = desa (12). */
 export const levelOf = (code: string) => (code.length === 6 ? "kab" : code.length === 9 ? "kec" : code.length === 12 ? "desa" : null)
-const SCOPE_LEN: Record<Role, number[]> = { superadmin: [], admin: [6], koor_kec: [9], koor_desa: [12], pengamat: [6, 9, 12] }
+const SCOPE_LEN: Record<Role, number[]> = { superadmin: [], admin: [6], koor_kec: [9], koor_desa: [12], pengamat: [6, 9, 12], pimpinan: [6, 9, 12] }
 /** Panjang kode scope sesuai peran (superadmin: tak ada scope). */
 export const scopeOk = (role: Role, scope: string[]) =>
   role === "superadmin" ? scope.length === 0 : scope.length > 0 && scope.every((c) => SCOPE_LEN[role].includes(c.length) && /^ID\d+$/.test(c))
@@ -87,7 +91,7 @@ export const scopeOk = (role: Role, scope: string[]) =>
 export const inScope = (user: Pick<User, "role" | "scope">, code: string) => user.role === "superadmin" || user.scope.some((s) => code.startsWith(s))
 
 export const rolesCreatableBy = (actor: Pick<User, "role">): Role[] =>
-  actor.role === "superadmin" ? ["admin", "koor_kec", "koor_desa", "pengamat"] : actor.role === "admin" ? ["koor_kec", "koor_desa", "pengamat"] : actor.role === "koor_kec" ? ["koor_desa"] : []
+  actor.role === "superadmin" ? ["admin", "koor_kec", "koor_desa", "pengamat", "pimpinan"] : actor.role === "admin" ? ["koor_kec", "koor_desa", "pengamat", "pimpinan"] : actor.role === "koor_kec" ? ["koor_desa"] : []
 
 /** Boleh membuat/mengubah/mereset/menonaktifkan akun `target`? Tingkatnya lebih rendah dan seluruh wilayahnya dicakup wilayah actor. */
 export function canManage(actor: User | Pick<User, "id" | "role" | "scope">, target: Pick<User, "id" | "role" | "scope">) {
@@ -98,3 +102,6 @@ export function canManage(actor: User | Pick<User, "id" | "role" | "scope">, tar
 
 /** Izin yang boleh ditambahkan/dicabut `actor` pada akun bawahannya: hanya yang ia sendiri punya. */
 export const grantable = (actor: Pelaku) => ALL_IZIN.filter((i) => can(actor, i))
+
+/** Rute yang boleh dipanggil Pimpinan; selain ini ditolak, apa pun izin tambahannya. */
+export const bolehPimpinan = (path: string) => /^\/api\/(bootstrap|login|logout|sandi|sesi|laporan|publik)(\/|$)/.test(path)
