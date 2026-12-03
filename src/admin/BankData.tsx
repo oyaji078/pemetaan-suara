@@ -24,7 +24,7 @@ function nilai(p: Penerima, kolom: string, desa: Peta): string | number {
   const v: Record<string, string | number> = {
     Nama: p.nama, "Jenis kelamin": p.jk, "Desa/kelurahan": d?.name ?? p.desa, Kecamatan: d?.kecName ?? "", "Kabupaten/kota": d?.kabName ?? "", Sekolah: p.sekolah, Jenjang: p.jenjang,
     Program: p.program, Tahun: p.tahun ?? "", Status: STATUS_LABEL[p.status] ?? p.status, "Kelengkapan (%)": p.lengkap, SLS: p.sls, Kelas: p.kelas, "NISN/NIM": p.nisn, Jurusan: p.jurusan, Nominal: p.nominal ?? "",
-    "Diinput oleh": p.oleh, "Tanggal input": p.diubah.slice(0, 10), NIK: p.nik, "No. KK": p.kk, "Tanggal lahir": p.lahir, "No. HP": p.hp, Alamat: p.alamat, RT: p.rt, RW: p.rw,
+    "Diinput oleh": p.oleh, "Tanggal input": p.diubah.slice(0, 10), "Persetujuan data": p.jenis === "beasiswa" ? "" : p.setujuData ? p.setujuData.slice(0, 10) : "Belum", NIK: p.nik, "No. KK": p.kk, "Tanggal lahir": p.lahir, "No. HP": p.hp, Alamat: p.alamat, RT: p.rt, RW: p.rw,
     "Nama wali": p.wali, "HP wali": p.hpWali, "Tempat lahir": p.tempat, Dusun: p.dusun, Email: p.email, Catatan: p.catatan,
   }
   return v[kolom] ?? ""

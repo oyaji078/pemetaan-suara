@@ -36,6 +36,18 @@ export function mountPenerima(app: Hono, { svc, actor, audit }: Deps) {
 
   app.get("/api/penerima/cek-nik", masukDulu(async (c, me) => c.json(await svc.cekNik(me, c.req.query("nik") ?? "", c.req.query("jenis")))))
 
+  // Didaftarkan sebelum "/api/penerima/:id" agar "periksa" tidak dibaca sebagai id.
+  app.get("/api/penerima/periksa", masukDulu(async (c, me) => {
+    const r = await svc.periksa(me)
+    return "error" in r ? tolak(c, r) : c.json(r)
+  }))
+  app.post("/api/penerima/bukan-ganda", masukDulu(async (c, me) => {
+    const r = await svc.bukanGanda(me, (await body(c))?.ids)
+    if ("error" in r) return tolak(c, r)
+    await audit(c, me, "penerima.bukan_ganda", { jenis: "penerima", id: r.id, wilayah: r.desa, detail: { jenis: r.jenis, jumlah: r.jumlah } })
+    return c.json({ error: null })
+  }))
+
   app.get("/api/penerima", masukDulu(async (c, me) => {
     const r = await svc.daftar(me, c.req.query())
     return "error" in r ? tolak(c, r) : c.json(r)

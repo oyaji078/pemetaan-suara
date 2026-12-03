@@ -339,8 +339,9 @@
 
 /* ===== Cetak kartu kredensial ===== */
 @media print {
-  body * { visibility: hidden; }
-  .ad-print, .ad-print * { visibility: visible; }
+  /* Hanya bila lembar kredensial ada; tanpa :has() aturan ini mengosongkan cetakan Laporan dan Bank Data. */
+  body:has(.ad-print) * { visibility: hidden; }
+  body:has(.ad-print) .ad-print, body:has(.ad-print) .ad-print * { visibility: visible; }
   .ad-print { position: absolute; left: 0; top: 0; width: 100%; color: #000; }
 }
 .ad-kred .ad-table th, .ad-kred .ad-table td { text-align: left; }
@@ -458,7 +459,7 @@
 .ad-primary { background: linear-gradient(135deg, #087b78, #075e68); box-shadow: 0 8px 20px rgba(8,123,120,.2); }
 .ad-primary:hover { background: linear-gradient(135deg, #0a8985, #076d75); transform: translateY(-1px); }
 .ad-secondary { background: rgba(255,255,255,.72); }
-.ad-tabbar, .ad-formbar, .ad-sheet, .ad-app .ad-sticky { background: #fff; } /* menimpa isi yang bergulir: tidak boleh tembus pandang */
+.ad-tabbar, .ad-formbar, .ad-sheet, .ad-app .ad-sticky, .ad-drawer, .ad-dialog, .ad-app .ad-idle .glass, .ad-app .bd-kolom > div { background: #fff; } /* menimpa isi lain: tidak boleh tembus pandang */
 .ad-sticky { flex-wrap: wrap; }
 :is(.ad-formbar, .ad-sticky) > [role="alert"] { flex: 1 1 100%; order: -2; margin: 0; } /* pesan di baris paling atas bar */
 

@@ -27,7 +27,7 @@ function cetak(h: HasilEkspor, judul: string) {
   const badan = el("tbody")
   badan.append(...h.rows.map((r) => baris(r, "td")))
   tabel.append(kepala, badan)
-  const gaya = el("style", `#cetak { display: none } @media print { @page { size: A4 landscape; margin: 10mm } body > *:not(#cetak) { display: none !important } #cetak { display: block; font: 9px Arial, sans-serif; color: #000 }
+  const gaya = el("style", `#cetak { display: none } @media print { @page { size: A4 landscape; margin: 10mm } body { background: #fff !important } body > *:not(#cetak) { display: none !important } #cetak { display: block; font: 9px Arial, sans-serif; color: #000 }
     #cetak table { width: 100%; border-collapse: collapse } #cetak th, #cetak td { border: 1px solid #777; padding: 2px 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere } #cetak thead { display: table-header-group } }`)
   wadah.append(gaya, el("h1", judul), info, tabel)
   document.body.append(wadah)

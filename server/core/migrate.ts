@@ -235,6 +235,13 @@ export const STEPS: Step[] = [
       for (const c of ["totp VARCHAR(200) NOT NULL DEFAULT ''", "totp_calon VARCHAR(200) NOT NULL DEFAULT ''", "totp_pakai BIGINT NOT NULL DEFAULT 0"]) await addCol(db, "users", c)
     },
   },
+  {
+    // Persetujuan relawan atas penyimpanan datanya, dan penanda "bukan ganda" untuk menu Perlu diperiksa.
+    v: 16,
+    run: async (db) => {
+      for (const c of ["setuju_data VARCHAR(30) NOT NULL DEFAULT ''", "mirip_ok CHAR(64) NOT NULL DEFAULT ''"]) await addCol(db, "penerima", c)
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

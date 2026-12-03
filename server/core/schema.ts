@@ -53,6 +53,8 @@ export const penerima = mysqlTable("penerima", {
   nikEnc: text("nik_enc").notNull(),
   nikAsli: varchar("nik_asli", { length: 16 }).notNull().default(""), // terbaca di database (jaga-jaga kunci hilang); dibuang saat baris dibaca
   setujuPublik: varchar("setuju_publik", { length: 30 }).notNull().default(""),
+  setujuData: varchar("setuju_data", { length: 30 }).notNull().default(""),
+  miripOk: char("mirip_ok", { length: 64 }).notNull().default(""), // kelompok mirip yang sudah dinyatakan bukan ganda
   nikHash: char("nik_hash", { length: 64 }).notNull().unique(),
   nikMask: varchar("nik_mask", { length: 20 }).notNull(),
   nama: varchar("nama", { length: 120 }).notNull(),

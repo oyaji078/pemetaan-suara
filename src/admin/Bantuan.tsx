@@ -27,6 +27,10 @@ const TOPIK: Topik[] = [
   { judul: "Antrean KTP", isi: [
     "Menu Antrean KTP: pilih banyak foto sekaligus. Setelah unggahan selesai Anda boleh menutup aplikasi; server membaca satu per satu dan menampilkan perkiraan waktu.",
     "Setiap hasil diperiksa lewat Periksa dan simpan; fotonya otomatis menjadi berkas KTP data itu. Foto di antrean hanya bisa Anda buka dan dihapus setelah 30 hari." ], tampil: (u) => can(u, "tulis") },
+  { judul: "Perlu diperiksa", tampil: (u) => can(u, "tulis"), isi: [
+    "Mungkin ganda: nama dan tanggal lahir sama pada jenis data yang sama, di dalam wilayah Anda. Bila memang satu orang, hapus yang salah (masuk Sampah). Bila orang yang berbeda, tekan Bukan ganda.",
+    "Belum lengkap: tombolnya membuka daftar dengan saringan Belum lengkap menyala.",
+  ] },
   { judul: "Bank Data", isi: [
     "Semua isian dalam satu tabel. Pilih kolom, saring, centang baris, lalu unduh Excel atau PDF. Unduhan mengikuti aturan menu Ekspor data." ], tampil: (u) => u.role !== "pimpinan" },
   { judul: "Laporan", isi: [

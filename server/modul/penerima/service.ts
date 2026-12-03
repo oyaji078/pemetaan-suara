@@ -3,7 +3,7 @@ import { createHash } from "node:crypto"
 import { FIELD_KEYS } from "../../../shared/impor.ts"
 import { inNtb } from "../../../shared/kunjungan.ts"
 import { maskNik, parseNik } from "../../../shared/nik.ts"
-import { JENJANG, KONDISI, STATUS, kelengkapan, maskHp, normalizeHp, normalizeKk, normalizeSosmed, normalizeTanggal, toJenis, type Jenis, type Penerima, type SosmedKind } from "../../../shared/penerima.ts"
+import { JENJANG, KONDISI, STATUS, kelengkapan, maskHp, normalizeHp, normalizeKk, normalizeSosmed, normalizeTanggal, toJenis, type Jenis, type Penerima, type Periksa, type SosmedKind } from "../../../shared/penerima.ts"
 import { can, inScope, type User } from "../../../shared/perm.ts"
 import { antrean } from "../../core/antre.ts"
 import { gagal, type Gagal } from "../../core/hasil.ts"
@@ -24,7 +24,7 @@ const MAX: Record<string, [number, string]> = {
 // Kolom yang dicatat di riwayat: [field, nama di riwayat, sensitif]. Yang sensitif hanya dicatat "diubah", tanpa nilainya.
 const RIWAYAT: [keyof BarisPenerima, string, boolean][] = [
   ...(["nama", "rt", "rw", "dusun", "desa", "sekolah", "jenjang", "kelas", "program", "tahun", "status", "wali", "catatan", "tempat", "nisn", "jurusan", "nominal", "mulai", "selesai", "alasan", "hubungan"] as const).map((k): [keyof BarisPenerima, string, boolean] => [k, k, false]),
-  ["kerjaWali", "kerja_wali", false], ["setujuPublik", "setuju_publik", false], ["sls", "sls", true], ["kondisi", "kondisi", false], ["alamat", "alamat", true], ["lat", "lat", true], ["lng", "lng", true], ["hp", "hp", true], ["hpWali", "hp_wali", true], ["email", "email", true], ["kkMask", "kk", true], ["nikMask", "nik", true],
+  ["kerjaWali", "kerja_wali", false], ["setujuPublik", "setuju_publik", false], ["setujuData", "setuju_data", false], ["sls", "sls", true], ["kondisi", "kondisi", false], ["alamat", "alamat", true], ["lat", "lat", true], ["lng", "lng", true], ["hp", "hp", true], ["hpWali", "hp_wali", true], ["email", "email", true], ["kkMask", "kk", true], ["nikMask", "nik", true],
 ]
 
 /** Galat Drizzle membungkus galat MySQL di `cause`. */
@@ -43,7 +43,7 @@ const toPenerima = (r: BarisDenganFoto, me: User): Penerima => {
   const lihatHp = can(me, "nik.buka") // peran tanpa hak ini hanya melihat nomor tersamar
   return {
     id: r.id, nik: r.nikMask, nama: r.nama, jk: r.jk as Penerima["jk"], lahir: r.tglLahir, alamat: r.alamat, rt: r.rt, rw: r.rw,
-    desa: r.desa, sls: r.sls, setujuPublik: !!r.setujuPublik, kec: r.kec, kab: r.kab, sekolah: r.sekolah, jenjang: r.jenjang, kelas: r.kelas, program: r.program,
+    desa: r.desa, sls: r.sls, setujuPublik: !!r.setujuPublik, setujuData: r.setujuData, kec: r.kec, kab: r.kab, sekolah: r.sekolah, jenjang: r.jenjang, kelas: r.kelas, program: r.program,
     tahun: r.tahun, status: r.status as Penerima["status"], hp: lihatHp ? r.hp : maskHp(r.hp), wali: r.wali, sosmed: JSON.parse(r.sosmed), catatan: r.catatan,
     sumber: r.sumber as Penerima["sumber"], verifikasi: "ok", oleh: r.dibuatNama, diubah: r.updatedAt, luar: !inScope(me, r.desa), jenis,
     kk: r.kkMask, tempat: r.tempat, dusun: r.dusun, email: lihatHp ? r.email : "", nisn: r.nisn, jurusan: r.jurusan,
@@ -133,7 +133,7 @@ export class PenerimaService {
     }
     return {
       v: {
-        info, jenis, setuju: b.setujuPublik === undefined ? undefined : jenis === "beasiswa" && b.setujuPublik === true, nama: t("nama"), alamat: t("alamat"), rt: t("rt"), rw: t("rw"), desa: t("desa"), sls: t("sls"), sekolah: t("sekolah"),
+        info, jenis, setuju: b.setujuPublik === undefined ? undefined : jenis === "beasiswa" && b.setujuPublik === true, setujuData: b.setujuData === undefined ? undefined : jenis === "pendukung" && b.setujuData === true, nama: t("nama"), alamat: t("alamat"), rt: t("rt"), rw: t("rw"), desa: t("desa"), sls: t("sls"), sekolah: t("sekolah"),
         jenjang: t("jenjang"), kelas: t("kelas"), program: t("program"), tahun, status, hp: hp.hp, wali: t("wali"), sosmed, catatan: t("catatan"),
         tempat: t("tempat"), dusun: t("dusun"), email: t("email"), nisn: t("nisn"), jurusan: t("jurusan"), nominal, mulai: mulai.tgl, selesai: selesai.tgl,
         alasan: t("alasan"), hubungan: t("hubungan"), hpWali: hpWali.hp, kerjaWali: t("kerjaWali"), kondisi, geo, kk,
@@ -193,6 +193,7 @@ export class PenerimaService {
       lat: r.geo ? r.geo[0] : null, lng: r.geo ? r.geo[1] : null,
       // Tidak dikirim (mis. impor, klien lama) = tidak diubah. Waktu persetujuan pertama dipertahankan.
       setujuPublik: r.setuju === undefined ? (old?.setujuPublik ?? "") : r.setuju ? old?.setujuPublik || new Date().toISOString() : "",
+      setujuData: r.setujuData === undefined ? (old?.setujuData ?? "") : r.setujuData ? old?.setujuData || new Date().toISOString() : "",
     }
     const lengkap = lengkapOf(isi, r.jenis).persen
     const vid = id ?? newId("p")
@@ -304,6 +305,51 @@ export class PenerimaService {
       await this.repo.hapusPermanen(r.id)
     }
     return rows.length
+  }
+
+  // ---- Perlu diperiksa ----
+  private async tolakPeriksa(me: User): Promise<Gagal | null> {
+    if (!(await this.fitur.aktif("perlu_diperiksa"))) return gagal("Fitur Perlu diperiksa sedang dimatikan.", 403)
+    return can(me, "tulis") ? null : gagal("Akun Anda tidak boleh mengubah data.", 403)
+  }
+  /** Kunci "mungkin ganda": jenis, nama (huruf kecil, spasi dirapikan), dan tanggal lahir. */
+  private kunciGanda(r: { jenis: string; nama: string; lahirSidik: string }) {
+    return this.nik.hash(`ganda:${r.jenis}:${r.nama.trim().toLowerCase().replace(/\s+/g, " ")}:${r.lahirSidik}`)
+  }
+
+  /** Hanya membandingkan data di dalam wilayah pengguna, supaya data wilayah lain tidak ikut terlihat. */
+  async periksa(me: User): Promise<Gagal | Periksa> {
+    const tolak = await this.tolakPeriksa(me)
+    if (tolak) return tolak
+    const grup = new Map<string, { id: string; jenis: string; miripOk: string }[]>()
+    for (const r of await this.repo.calonGanda(me)) {
+      const k = this.kunciGanda(r)
+      if (!grup.has(k)) grup.set(k, [])
+      grup.get(k)!.push(r)
+    }
+    // Tampil bila ada anggota yang belum dinyatakan bukan ganda: orang ketiga yang masuk belakangan memunculkan kelompoknya lagi.
+    const terbuka = [...grup].filter(([k, g]) => g.length > 1 && g.some((r) => r.miripOk !== k)).map(([, g]) => g)
+    const tampil = terbuka.slice(0, 20)
+    const baris = new Map((await this.repo.byIds(tampil.flat().map((r) => r.id))).map((r) => [r.id, r]))
+    const kurang = async (jenis: Jenis) => (await this.repo.daftar(me, { jenis, kurang: true }, 0, 0)).total // sama persis dengan saringan di daftar
+    return {
+      belumLengkap: { beasiswa: await kurang("beasiswa"), pendukung: await kurang("pendukung") },
+      totalGanda: terbuka.length,
+      ganda: tampil.map((g) => ({ jenis: g[0].jenis as Jenis, rows: g.map((r) => toPenerima(baris.get(r.id)!, me)) })),
+    }
+  }
+
+  async bukanGanda(me: User, ids: unknown): Promise<Gagal | { id: string; desa: string; jenis: string; jumlah: number }> {
+    const tolak = await this.tolakPeriksa(me)
+    if (tolak) return tolak
+    const unik = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === "string"))] : []
+    if (unik.length < 2 || unik.length > 50) return gagal("Pilih 2 data atau lebih.")
+    const rows = (await this.repo.byIds(unik)).filter((r) => !r.deletedAt && inScope(me, r.desa))
+    if (rows.length !== unik.length) return gagal(TAK_ADA, 404)
+    const kunci = this.kunciGanda(rows[0])
+    if (rows.some((r) => this.kunciGanda(r) !== kunci)) return gagal("Data yang dipilih bukan satu kelompok mirip.")
+    await this.repo.tandaiBukanGanda(unik, kunci)
+    return { id: rows[0].id, desa: rows[0].desa, jenis: rows[0].jenis, jumlah: rows.length }
   }
 
   /** Ringkasan untuk Beranda: jumlah menurut jenjang dan status (dalam wilayah pengguna). */

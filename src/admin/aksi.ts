@@ -23,6 +23,7 @@ export const AKSI_LABEL: Record<string, string> = {
   "penerima.verifikasi": "Memverifikasi data",
   "penerima.tolak": "Menolak data",
   "penerima.hapus": "Menghapus data ke Sampah",
+  "penerima.bukan_ganda": "Menandai data mirip sebagai bukan ganda",
   "penerima.pulihkan": "Memulihkan data dari Sampah",
   "penerima.permanen": "Menghapus data permanen",
   "kk.buka": "Menampilkan No. KK utuh",

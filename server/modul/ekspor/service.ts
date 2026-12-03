@@ -74,7 +74,7 @@ export class EksporService {
       const v: Record<string, string | number> = {
         Nama: r.nama, "Jenis kelamin": r.jk === "L" ? "Laki-laki" : "Perempuan", "Desa/kelurahan": d?.name ?? r.desa, Kecamatan: d?.kecName ?? "", "Kabupaten/kota": d?.kabName ?? "",
         Sekolah: r.sekolah, Jenjang: r.jenjang, Program: r.program, Tahun: r.tahun ?? "", Status: r.status, "Kelengkapan (%)": r.lengkap,
-        SLS: sls.get(r.sls) ?? r.sls, Kelas: r.kelas, "NISN/NIM": r.nisn, Jurusan: r.jurusan, Nominal: r.nominal ?? "", "Diinput oleh": r.dibuatNama, "Tanggal input": r.createdAt.slice(0, 10),
+        SLS: sls.get(r.sls) ?? r.sls, Kelas: r.kelas, "NISN/NIM": r.nisn, Jurusan: r.jurusan, Nominal: r.nominal ?? "", "Diinput oleh": r.dibuatNama, "Tanggal input": r.createdAt.slice(0, 10), "Persetujuan data": r.setujuData ? r.setujuData.slice(0, 10) : "Belum",
         "Tempat lahir": r.tempat, Dusun: r.dusun, Email: r.email, Catatan: r.catatan,
         NIK: pii ? this.nik.decrypt(r.nikEnc) : r.nikMask, "No. KK": pii && r.kkEnc ? this.nik.decrypt(r.kkEnc) : "", "Tanggal lahir": r.tglLahir, "No. HP": r.hp, Alamat: r.alamat, RT: r.rt, RW: r.rw, "Nama wali": r.wali, "HP wali": r.hpWali,
       }

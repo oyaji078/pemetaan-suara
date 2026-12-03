@@ -76,6 +76,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
   useEffect(() => () => Object.values(pratinjau).forEach((u) => u && URL.revokeObjectURL(u)), [pratinjau])
   const [kondisi, setKondisi] = useState<string[]>(initial?.kondisi ?? [])
   const [setuju, setSetuju] = useState(initial?.setujuPublik ?? false)
+  const [setujuData, setSetujuData] = useState(!!initial?.setujuData)
   const [mirip, setMirip] = useState<{ id?: string } | null>(null)
   const [programs, setPrograms] = useState<{ id: string; nama: string; tahun: number | null; nominal: number | null }[]>([])
   const [sekolahSaran, setSekolahSaran] = useState<string[]>([])
@@ -212,7 +213,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
       catatan: v.catatan, sosmed: { instagram: v.instagram, facebook: v.facebook, tiktok: v.tiktok },
       ...(v.kk.trim() ? { kk: v.kk } : {}),
       // email tersamar/kosong bagi peran tanpa hak lihat: jangan kirim balik agar tidak menghapus yang tersimpan
-      tempat: v.tempat, dusun: v.dusun, nisn: v.nisn, jurusan: v.jurusan, email: v.email, setujuPublik: setuju,
+      tempat: v.tempat, dusun: v.dusun, nisn: v.nisn, jurusan: v.jurusan, email: v.email, setujuPublik: setuju, setujuData,
       nominal: v.nominal.trim() ? Number(v.nominal) : null, mulai: v.mulai, selesai: v.selesai, alasan: v.alasan, hubungan: v.hubungan, hpWali: v.hpWali, kerjaWali: v.kerjaWali,
       kondisi: kondisi as PenerimaInput["kondisi"], lat: v.lat.trim() ? Number(v.lat) : null, lng: v.lng.trim() ? Number(v.lng) : null,
       ...(abaikanMirip ? { abaikanMirip: true } : {}),
@@ -354,6 +355,12 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
               <button type="button" className="ad-secondary" onClick={bukaKk}>Tampilkan No. KK</button>
               {kkMsg && <small className="ad-muted" role="status">{kkMsg}</small>}
             </div>
+          )}
+          {jenis === "pendukung" && (
+            <label className="ad-consent full">
+              <input type="checkbox" checked={setujuData} onChange={(e) => setSetujuData(e.target.checked)} />
+              Yang bersangkutan setuju datanya disimpan{initial?.setujuData ? ` (dicatat ${initial.setujuData.slice(0, 10).split("-").reverse().join("-")})` : ""}
+            </label>
           )}
         </div>
       </section>

@@ -89,6 +89,7 @@ export type Penerima = {
   desa: string
   sls: string // kode SLS/RT-dusun (boleh kosong)
   setujuPublik: boolean // nama boleh tampil di halaman beasiswa publik (disetujui orang tua/wali untuk anak)
+  setujuData: string // relawan setuju datanya disimpan: waktu persetujuan dicatat, kosong = belum
   kec: string
   kab: string
   sekolah: string
@@ -135,10 +136,14 @@ export type Penerima = {
   jenis: Jenis
 }
 
+/** Menu "Perlu diperiksa": jumlah belum lengkap per jenis, dan kelompok yang mungkin satu orang yang sama. */
+export type Periksa = { belumLengkap: Record<Jenis, number>; totalGanda: number; ganda: { jenis: Jenis; rows: Penerima[] }[] }
+
 /** Yang dikirim form. jk, tgl lahir, kecamatan, kabupaten dihitung server dari NIK dan desa. */
 export type PenerimaInput = Pick<Penerima, "nama" | "alamat" | "rt" | "rw" | "desa" | "sekolah" | "jenjang" | "kelas" | "program" | "status" | "hp" | "wali" | "catatan"> & Partial<Pick<Penerima, "setujuPublik" | "sls" | "tempat" | "dusun" | "email" | "nisn" | "jurusan" | "mulai" | "selesai" | "alasan" | "hubungan" | "hpWali" | "kerjaWali" | "kondisi" | "lat" | "lng" | "nominal">> & {
   nik: string
   kk?: string // kosong/tidak dikirim = tidak diubah
+  setujuData?: boolean // tidak dikirim = tidak diubah
   tahun: number | null
   sosmed: Partial<Record<SosmedKind, string>>
   sumber?: Penerima["sumber"]

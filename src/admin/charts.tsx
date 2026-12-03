@@ -108,7 +108,7 @@ export function LineChart({ points, label }: { points: { tgl: string; n: number 
   return (
     <>
       <div ref={box} className="ad-linebox">
-        <svg width={w} height={H} role="img" aria-label={`${label}. Total ${total} dalam ${points.length} hari.`} onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ touchAction: "pan-y" }}>
+        <svg width="100%" height={H} viewBox={`0 0 ${w} ${H}`} role="img" aria-label={`${label}. Total ${total} dalam ${points.length} hari.`} onPointerMove={move} onPointerLeave={() => setHover(null)} style={{ touchAction: "pan-y" }}>
           {[0, 1, 2, 3, 4].map((t) => (
             <g key={t}>
               <line x1={L} x2={w - R} y1={y(t * tick)} y2={y(t * tick)} stroke="#e0e5e2" strokeWidth="1" />

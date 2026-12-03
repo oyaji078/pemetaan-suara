@@ -88,7 +88,7 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
   const [kec, setKec] = useState("")
   const [detail, setDetail] = useState<P | null>(null)
   const [luar, setLuar] = useState(false)
-  const [kurang, setKurang] = useState(false)
+  const [kurang, setKurang] = useState(() => location.hash.endsWith("/kurang")) // dibuka dari "Perlu diperiksa"
   const [sampah, setSampah] = useState(false)
   const [rows, setRows] = useState<P[]>([])
   const [total, setTotal] = useState(0)
@@ -236,7 +236,7 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
               </div>
             ) : (
               <div className="ad-actions">
-                {!p.luar && <button className="ad-secondary ad-sm" onClick={() => onEdit(p.id)}><Icon name="edit" size={14} /> Ubah</button>}
+                {!p.luar && can(user, "tulis") && <button className="ad-secondary ad-sm" onClick={() => onEdit(p.id)}><Icon name="edit" size={14} /> Ubah</button>}
                 {bolehHapus(p) && <button className="ad-danger ad-sm" onClick={() => hapus(p)} aria-label={`Hapus ${p.nama}`}><Icon name="trash" size={14} /> Hapus</button>}
               </div>
             ) },
@@ -251,7 +251,7 @@ function Daftar({ user, jenis, notice, onNew, onScan, onImport, onEdit }: Daftar
           p={detail}
           place={places.get(detail.desa)}
           onClose={() => setDetail(null)}
-          onEdit={!detail.luar && !sampah ? () => (setDetail(null), onEdit(detail.id)) : undefined}
+          onEdit={!detail.luar && !sampah && can(user, "tulis") ? () => (setDetail(null), onEdit(detail.id)) : undefined}
           onDelete={!sampah && bolehHapus(detail) ? () => (setDetail(null), hapus(detail)) : undefined}
         />
       )}
@@ -268,7 +268,7 @@ const umurDari = (iso: string) => {
 }
 
 /** Rincian satu data. Tanggal lahir, jenis kelamin, dan umur dibaca dari NIK, jadi tidak pernah diisi manual. */
-function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: User; p: P; place?: { name: string; kecName: string; kabName: string }; onClose: () => void; onEdit?: () => void; onDelete?: () => void }) {
+export function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: User; p: P; place?: { name: string; kecName: string; kabName: string }; onClose: () => void; onEdit?: () => void; onDelete?: () => void }) {
   const [riwayat, setRiwayat] = useState<{ ts: string; oleh: string; kolom: string; lama: string; baru: string }[] | null>(null)
   useEffect(() => {
     if (p.luar) return setRiwayat([])
@@ -322,7 +322,7 @@ function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: U
         ...(Object.entries(p.sosmed) as [string, string][]).map(([k, url]): [string, React.ReactNode] => [k, <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--brand)" }}>{url}</a>]),
       ]} />
       <Rincian judul="Catatan data" items={[
-        ["Kelengkapan", <Meter persen={p.lengkap} title={p.kurang.join(", ")} />], ["Belum diisi", p.kurang.join(", ")], ["Catatan", p.catatan],
+        ["Kelengkapan", <Meter persen={p.lengkap} title={p.kurang.join(", ")} />], ...(beasiswa ? [] : [["Persetujuan data", p.setujuData ? `Setuju, dicatat ${tglID(p.setujuData.slice(0, 10))}` : "Belum dicatat"] as [string, string]]), ["Belum diisi", p.kurang.join(", ")], ["Catatan", p.catatan],
         ["Sumber", p.sumber === "scan" ? "Scan KTP" : p.sumber === "excel" ? "Impor Excel" : "Input manual"], ["Dibuat oleh", p.oleh], ["Terakhir diubah", waktuRelatif(p.diubah)],
       ]} />
       {beasiswa && <section className="ad-rincian">

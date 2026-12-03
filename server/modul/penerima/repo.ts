@@ -43,6 +43,19 @@ export class PenerimaRepo {
         .where(and(eq(penerima.jenis, jenis), eq(penerima.lahirSidik, this.kunci.sidik(tglLahir)), sql`LOWER(${penerima.nama}) = ${nama}`, eq(penerima.deletedAt, ""), ne(penerima.id, kecuali)))
     )[0]
   }
+  /** Isian minimal untuk mencari yang mungkin ganda. shortcut: dikelompokkan di Node; pindahkan ke GROUP BY bila datanya ratusan ribu. */
+  calonGanda(me: User) {
+    return this.orm.select({ id: penerima.id, jenis: penerima.jenis, nama: penerima.nama, lahirSidik: penerima.lahirSidik, miripOk: penerima.miripOk }).from(penerima)
+      .where(and(dalamWilayah(me, penerima.desa), eq(penerima.deletedAt, ""))).orderBy(asc(penerima.nama), asc(penerima.id))
+  }
+  async byIds(ids: string[]): Promise<BarisDenganFoto[]> {
+    if (!ids.length) return []
+    const rows = await this.orm.select(denganFoto).from(penerima).where(inArray(penerima.id, ids))
+    return rows.map((r): BarisDenganFoto => bukaPenerima(this.kunci, r))
+  }
+  async tandaiBukanGanda(ids: string[], kunci: string) {
+    await this.orm.update(penerima).set({ miripOk: kunci }).where(inArray(penerima.id, ids))
+  }
   async tambah(baris: IsiPenerima) {
     await this.orm.insert(penerima).values(segelPenerima(this.kunci, baris) as typeof penerima.$inferInsert)
   }

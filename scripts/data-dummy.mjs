@@ -97,6 +97,7 @@ async function orang(jenis, kodeDesa, oleh) {
   const r = await penerima.simpan(oleh, {
     jenis, nik, nama, desa: kodeDesa, rt: String(1 + acak(6)), rw: String(1 + acak(3)), alamat: `Dusun ${pilih(["Barat", "Timur", "Utara", "Selatan"])}`,
     hp: acak(4) ? `0800${String(acak(100_000_000)).padStart(8, "0")}` : "", catatan: "[CONTOH] data karangan",
+    setujuData: urut % 10 < 7, // tanpa acak(): urutan acak lama harus tetap, supaya menjalankan ulang tidak menambah orang baru
     ...(jenis === "beasiswa"
       ? { jenjang, sekolah: `${SEKOLAH[jenjang]} ${1 + acak(5)} ${d.kecName}`, program: jenjang === "Kuliah" ? "Beasiswa Kuliah" : pilih(PROGRAM.slice(0, 3)), tahun: 2024 + acak(3), status: acak(9) ? "aktif" : "lulus", wali: `${pilih(L)} ${pilih(B)}`, setujuPublik: acak(10) < 6 }
       : {}),

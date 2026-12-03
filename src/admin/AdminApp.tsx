@@ -18,10 +18,11 @@ import Kunjungan from "./Kunjungan"
 import Log from "./Log"
 import Login from "./Login"
 import Penerima from "./Penerima"
+import PerluDiperiksa from "./PerluDiperiksa"
 import Pengaturan from "./Pengaturan"
 import { goto } from "./shared"
 
-type Page = "home" | "bank" | "antrean" | "laporan" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "fitur" | "penerima" | "kunjungan" | "saya"
+type Page = "home" | "periksa" | "bank" | "antrean" | "laporan" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "fitur" | "penerima" | "kunjungan" | "saya"
 type Item = { hash: string; label: string; short?: string; icon: IconName; page: Page; group: string }
 const BERANDA: Item = { hash: "#/panel", label: "Beranda", icon: "home", page: "home", group: "Ringkasan" }
 const PENERIMA: Item = { hash: "#/panel/penerima", label: "Penerima beasiswa", short: "Beasiswa", icon: "graduation", page: "penerima", group: "Data" }
@@ -35,15 +36,16 @@ const FITUR: Item = { hash: "#/panel/fitur", label: "Fitur", icon: "settings", p
 const LAPORAN: Item = { hash: "#/panel/laporan", label: "Laporan", icon: "activity", page: "laporan", group: "Ringkasan" }
 const ANTREAN: Item = { hash: "#/panel/antrean", label: "Antrean KTP", icon: "camera", page: "antrean", group: "Data" }
 const BANK: Item = { hash: "#/panel/bank", label: "Bank Data", icon: "doc", page: "bank", group: "Data" }
+const PERIKSA: Item = { hash: "#/panel/periksa", label: "Perlu diperiksa", icon: "check", page: "periksa", group: "Data" }
 const BANTUAN: Item = { hash: "#/panel/bantuan", label: "Bantuan", icon: "doc", page: "bantuan", group: "Akun saya" }
 const SAYA: Item = { hash: "#/panel/saya", label: "Akun saya", icon: "edit", page: "saya", group: "Akun saya" }
 
 // Empat item pertama jadi tab bawah di ponsel; sisanya masuk "Menu lain". "Akun saya" ada untuk semua peran.
 const MENU: Record<Role, Item[]> = {
-  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, PENGATURAN, FITUR, SAYA, BANTUAN],
-  admin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, SAYA, BANTUAN],
-  koor_kec: [{ ...BERANDA, label: "Kecamatan saya", short: "Kecamatan" }, PENERIMA, ORANG, KUNJUNGAN, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, SAYA, BANTUAN],
-  koor_desa: [{ ...BERANDA, label: "Desa saya" }, PENERIMA, ORANG, KUNJUNGAN, BANK, ANTREAN, EKSPOR, SAYA, BANTUAN],
+  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, PENGATURAN, FITUR, SAYA, BANTUAN],
+  admin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, SAYA, BANTUAN],
+  koor_kec: [{ ...BERANDA, label: "Kecamatan saya", short: "Kecamatan" }, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, SAYA, BANTUAN],
+  koor_desa: [{ ...BERANDA, label: "Desa saya" }, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, EKSPOR, SAYA, BANTUAN],
   pengamat: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, BANK, SAYA, BANTUAN],
   pimpinan: [{ ...LAPORAN, hash: "#/panel" }, SAYA, BANTUAN],
 }
@@ -112,10 +114,10 @@ export default function AdminApp({ hash }: { hash: string }) {
       </main>
     )
 
-  const menu = MENU[user.role].filter((m) => m.page !== "bank" || store.fitur.bank_data).filter((m) => m.page !== "antrean" || (can(user, "tulis") && store.fitur.antrean_ktp)).filter((m) => m.page !== "laporan" || user.role === "pimpinan" || (can(user, "laporan.lihat") && store.fitur.laporan)).filter((m) => m.page !== "akun" || can(user, "akun.kelola")).filter((m) => m.page !== "pengaturan" || can(user, "pengaturan")).filter((m) => m.page !== "ekspor" || can(user, "ekspor.langsung") || can(user, "ekspor.ajukan") || can(user, "ekspor.setujui")).filter((m) => m.page !== "log" || can(user, "log.lihat") || user.role === "superadmin")
+  const menu = MENU[user.role].filter((m) => m.page !== "bank" || store.fitur.bank_data).filter((m) => m.page !== "antrean" || (can(user, "tulis") && store.fitur.antrean_ktp)).filter((m) => m.page !== "laporan" || user.role === "pimpinan" || (can(user, "laporan.lihat") && store.fitur.laporan)).filter((m) => m.page !== "periksa" || (can(user, "tulis") && store.fitur.perlu_diperiksa)).filter((m) => m.page !== "akun" || can(user, "akun.kelola")).filter((m) => m.page !== "pengaturan" || can(user, "pengaturan")).filter((m) => m.page !== "ekspor" || can(user, "ekspor.langsung") || can(user, "ekspor.ajukan") || can(user, "ekspor.setujui")).filter((m) => m.page !== "log" || can(user, "log.lihat") || user.role === "superadmin")
   const current = menu.find((m) => hash === m.hash || (m.hash !== "#/panel" && hash.startsWith(m.hash + "/"))) ?? menu[0] // alamat yang tidak dikenal/tidak boleh → halaman awal
   const view = (page: Page, u: User) =>
-    page === "home" ? (u.role === "koor_kec" ? <HomeKecamatan user={u} /> : u.role === "koor_desa" ? <HomeDesa user={u} /> : <Home user={u} />) : page === "laporan" ? <Laporan user={u} /> : page === "antrean" ? <AntreanKtp user={u} /> : page === "bank" ? <BankData user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "fitur" ? <Fitur /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
+    page === "home" ? (u.role === "koor_kec" ? <HomeKecamatan user={u} /> : u.role === "koor_desa" ? <HomeDesa user={u} /> : <Home user={u} />) : page === "laporan" ? <Laporan user={u} /> : page === "antrean" ? <AntreanKtp user={u} /> : page === "bank" ? <BankData user={u} /> : page === "periksa" ? <PerluDiperiksa user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "fitur" ? <Fitur /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
   const tabs = menu.length > TAB + 1 ? menu.slice(0, TAB) : menu
   const sisaMenu = menu.slice(tabs.length)
   const lainAktif = sisaMenu.includes(current)

@@ -58,7 +58,8 @@
 
 @media print {
   .ad-side, .ad-top, .ad-tabbar, .lp-layar, .lp .ad-chart-alt { display: none !important; }
-  .ad-app { display: block !important; background: #fff !important; }
+  body, .ad-app { background: #fff !important; }
+  .ad-app { display: block !important; }
   .ad-content { padding: 0 !important; }
   .lp section { break-inside: avoid-page; padding: 10px 0; }
   .lp-gulir { max-height: none; overflow: visible; }

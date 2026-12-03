@@ -951,7 +951,7 @@ assert.equal((await call("GET", `/api/penerima/${bersls.id}`, koor2)).sls, slsPa
 
 // ===================== feature flag: server menolak, bukan hanya menyembunyikan =====================
 const atur = (cookie: string | undefined, kode: string, aktif: unknown) => call("PUT", `/api/fitur/${kode}`, cookie, { aktif })
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false, perlu_diperiksa: false })
 assert.deepEqual((await boot()).fitur, { halaman_publik: false })
 assert.equal((await atur(admin2, "scan_ktp", false)).status, 403)
 assert.equal((await call("GET", "/api/fitur", admin2)).status, 403)
@@ -959,7 +959,7 @@ assert.equal((await atur(undefined, "scan_ktp", false)).status, 401)
 assert.equal((await atur(sa, "tidak_ada", false)).status, 404)
 assert.equal((await atur(sa, "scan_ktp", "false")).status, 400)
 assert.equal((await atur(sa, "scan_ktp", false)).error, null)
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false, perlu_diperiksa: false })
 assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970102", nama: "Dari Scan", sumber: "scan" }))).status, 403)
 const lewatImpor = await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970102", nama: "Dari Scan", desa: PANCOR, sumber: "scan" }] })
 assert.equal(lewatImpor.hasil[0].ok, false)
@@ -974,7 +974,7 @@ assert.equal((await call("POST", "/api/impor/format", koor2, { nama: "x", mappin
 assert.equal((await atur(sa, "impor_excel", true)).error, null)
 assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, true)
 const daftarFitur = (await call("GET", "/api/fitur", sa)).rows
-assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false], ["hapus_otomatis", false, false]])
+assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false], ["hapus_otomatis", false, false], ["perlu_diperiksa", false, false]])
 
 // ===================== halaman beasiswa publik =====================
 assert.equal((await call("GET", "/api/publik/beasiswa")).status, 404) // bawaan mati
@@ -1122,6 +1122,60 @@ assert.equal((await atur(sa, "hapus_otomatis", true)).error, null)
 assert.equal(await layanan.bersihkanSampah(async () => {}), 1) // hanya yang lebih dari 30 hari
 assert.deepEqual([await jumlahBerkas(buang2), await jumlahBerkas(buang3)], [0, 1])
 assert.equal((await atur(sa, "hapus_otomatis", false)).error, null)
+
+// ===================== persetujuan data relawan =====================
+const rela = { nama: "Rela Setuju", desa: PANCOR, jenis: "pendukung" }
+const relaId = (await call("POST", "/api/penerima", sa, { ...rela, nik: "5203071101067791", setujuData: true })).id!
+const setujuPada = (await call("GET", `/api/penerima/${relaId}`, sa)).setujuData
+assert.match(setujuPada, /^\d{4}-\d{2}-\d{2}T/)
+assert.equal((await call("PUT", `/api/penerima/${relaId}`, sa, rela)).error, null) // tidak dikirim = tidak diubah
+assert.equal((await call("PUT", `/api/penerima/${relaId}`, sa, { ...rela, setujuData: true })).error, null)
+assert.equal((await call("GET", `/api/penerima/${relaId}`, sa)).setujuData, setujuPada) // tanggal pertama dipertahankan
+assert.equal((await call("PUT", `/api/penerima/${relaId}`, sa, { ...rela, setujuData: false })).error, null)
+assert.equal((await call("GET", `/api/penerima/${relaId}`, sa)).setujuData, "")
+assert.ok((await call("GET", `/api/penerima/${relaId}/riwayat`, sa)).rows.some((r: any) => r.kolom === "setuju_data"))
+const beaSetuju = (await call("POST", "/api/penerima", sa, { nik: "5203071101067792", nama: "Bea Tanpa Isian", desa: PANCOR, jenis: "beasiswa", setujuData: true })).id!
+assert.equal((await call("GET", `/api/penerima/${beaSetuju}`, sa)).setujuData, "") // hanya relawan
+
+// ===================== perlu diperiksa =====================
+assert.equal((await call("GET", "/api/penerima/periksa", sa)).status, 403) // fitur mati
+assert.equal((await call("POST", "/api/penerima/bukan-ganda", sa, { ids: [] })).status, 403)
+assert.equal((await atur(sa, "perlu_diperiksa", true)).error, null)
+assert.equal((await call("GET", "/api/penerima/periksa", amat)).status, 403)
+const buatKembar = async (nik: string, nama: string, desa = PANCOR) => {
+  const r = await call("POST", "/api/penerima", sa, { nik, nama, desa, jenis: "pendukung", abaikanMirip: true })
+  assert.equal(r.error, null, nama)
+  return r.id!
+}
+const k1 = await buatKembar("5203070902067701", "Orang Kembar")
+const k2 = await buatKembar("5203070902067702", "orang  kembar")
+const luarK = await buatKembar("5203071003067701", "Beda Wilayah")
+await buatKembar("5203071003067702", "Beda Wilayah", PRAYA)
+const grupDari = async (c: string) => (await call("GET", "/api/penerima/periksa", c)).ganda.map((g: any) => g.rows.map((r: any) => r.id).sort())
+const adaGrup = async (c: string, ids: string[]) => (await grupDari(c)).some((g: string[]) => g.join() === [...ids].sort().join())
+const periksaSa = await call("GET", "/api/penerima/periksa", sa)
+assert.ok(periksaSa.belumLengkap.pendukung > 0)
+assert.equal(periksaSa.belumLengkap.pendukung, (await call("GET", "/api/penerima?jenis=pendukung&kurang=1", sa)).total)
+assert.ok(!JSON.stringify(periksaSa).includes("5203070902067701")) // NIK tetap tersamar
+assert.ok(await adaGrup(sa, [k1, k2]))
+assert.ok((await grupDari(sa)).some((g: string[]) => g.includes(luarK)))
+assert.ok(!(await grupDari(koor2)).some((g: string[]) => g.includes(luarK))) // pasangannya di luar wilayah: tidak diperlihatkan
+assert.ok(await adaGrup(koor2, [k1, k2]))
+const bukan = (c: string, ids: unknown) => call("POST", "/api/penerima/bukan-ganda", c, { ids })
+assert.equal((await bukan(sa, [k1])).status, 400)
+assert.equal((await bukan(sa, [k1, relaId])).status, 400) // bukan satu kelompok
+assert.equal((await bukan(koor2, [luarK, k1])).status, 400)
+assert.equal((await bukan(amat, [k1, k2])).status, 403)
+const jauh = (await call("GET", "/api/penerima/periksa", sa)).ganda.flatMap((g: any) => g.rows).find((r: any) => r.desa === PRAYA).id
+assert.equal((await bukan(koor2, [luarK, jauh])).status, 404) // sebagian di luar wilayah
+assert.equal((await bukan(koor2, [k1, k2])).error, null)
+assert.ok(!(await grupDari(sa)).some((g: string[]) => g.includes(k1)))
+const k3 = await buatKembar("5203070902067703", "Orang Kembar") // anggota baru: kelompoknya muncul lagi
+assert.ok(await adaGrup(sa, [k1, k2, k3]))
+assert.equal((await call("DELETE", `/api/penerima/${k3}`, sa)).error, null) // yang di Sampah tidak ikut
+assert.ok(!(await grupDari(sa)).some((g: string[]) => g.includes(k1)))
+assert.equal((await call("GET", "/api/log?aksi=penerima.bukan_ganda", sa)).rows.length, 1)
+assert.equal((await atur(sa, "perlu_diperiksa", false)).error, null)
 
 // ===================== semua rute API menolak yang belum masuk =====================
 const TERBUKA = new Set(["/api/health", "/api/bootstrap", "/api/login", "/api/logout", "/api/publik/beasiswa"])
