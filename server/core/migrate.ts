@@ -210,6 +210,17 @@ export const STEPS: Step[] = [
       await addCol(db, "penerima", "setuju_publik VARCHAR(30) NOT NULL DEFAULT ''")
     },
   },
+  {
+    // Antrean foto KTP yang dibaca server di latar belakang. Foto dan hasil tersandi.
+    v: 13,
+    run: async (db) => {
+      await db.run(`CREATE TABLE IF NOT EXISTS ktp_antrean (
+        id VARCHAR(40) PRIMARY KEY, user_id VARCHAR(40) NOT NULL, jenis VARCHAR(12) NOT NULL, nama_berkas VARCHAR(160) NOT NULL, status VARCHAR(8) NOT NULL,
+        hasil TEXT NOT NULL, galat VARCHAR(160) NOT NULL, foto LONGBLOB NOT NULL, gambar1 LONGBLOB NOT NULL, gambar2 LONGBLOB NOT NULL, durasi_ms INT NOT NULL, dibuat VARCHAR(30) NOT NULL)`)
+      await addIndex(db, "i_antrean_user", "ktp_antrean (user_id)")
+      await addIndex(db, "i_antrean_status", "ktp_antrean (status, dibuat)")
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

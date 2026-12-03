@@ -197,6 +197,21 @@ export const programBeasiswa = mysqlTable("program_beasiswa", {
   updatedAt: varchar("updated_at", { length: 30 }).notNull(),
 })
 
+export const ktpAntrean = mysqlTable("ktp_antrean", {
+  id: varchar("id", { length: 40 }).primaryKey(),
+  userId: varchar("user_id", { length: 40 }).notNull(),
+  jenis: varchar("jenis", { length: 12 }).notNull(),
+  namaBerkas: varchar("nama_berkas", { length: 160 }).notNull(),
+  status: varchar("status", { length: 8 }).notNull(), // antre | proses | siap | gagal
+  hasil: text("hasil").notNull(), // JSON tersandi
+  galat: varchar("galat", { length: 160 }).notNull(),
+  foto: longBlob("foto").notNull(), // tersandi, juga dua gambar bantu di bawah
+  gambar1: longBlob("gambar1").notNull(),
+  gambar2: longBlob("gambar2").notNull(),
+  durasiMs: int("durasi_ms").notNull(),
+  dibuat: varchar("dibuat", { length: 30 }).notNull(),
+})
+
 export const berkas = mysqlTable("berkas", {
   id: varchar("id", { length: 40 }).primaryKey(),
   penerimaId: varchar("penerima_id", { length: 40 }).notNull(),

@@ -13,7 +13,7 @@ Aturan: lapisan routes → service → repo; fitur baru = baris di `shared/fitur
 - [x] C1 Peran `pimpinan`: hanya laporan (server menolak semua rute lain).
 - [x] C2 Halaman Laporan: periode + wilayah, pertumbuhan, sebaran, desa belum dikunjungi, kinerja penginput; beasiswa hanya hitungan; cetak/PDF. Fitur `laporan`.
 - [x] C3 Beranda khusus korcam, kordes, pimpinan: tata letak berbeda dari admin.
-- [ ] D Antrean foto KTP di server (tesseract.js di Node, satu per satu): unggah tersimpan terenkripsi, progres, estimasi, halaman periksa. Fitur `antrean_ktp`.
+- [x] D Antrean foto KTP di server (tesseract.js di Node, satu per satu): unggah tersimpan terenkripsi, progres, estimasi, halaman periksa. Fitur `antrean_ktp`.
 - [ ] E Bank Data: semua jenis dalam tabel, pilih kolom, filter, pilih baris, unduh Excel/PDF mengikuti aturan ekspor; impor bisa memilih baris.
 - [ ] F Pengerasan: 2FA TOTP, cadangan yang benar-benar menjalankan dump, hapus otomatis Sampah 30 hari (fitur bawaan mati), cek matriks peran.
 - [ ] G Sisa lama: isian tempat lahir/dusun/email/NISN/jurusan; SLS tampil; judul Master data; filter terpotong; menu Bantuan; pratinjau foto; uji alur yang belum diuji.

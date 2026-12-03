@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs"
+import { fileURLToPath } from "node:url"
 import { Hono, type Context } from "hono"
 import { makeAudit } from "./core/audit.ts"
 import type { DesaInfo } from "./core/wilayah.ts"
 import type { Db } from "./core/db.ts"
 import { mountAkun } from "./modul/akun/routes.ts"
+import { mesinTesseract, type Mesin } from "./modul/antrean-ktp/pekerja.ts"
+import { mountAntreanKtp } from "./modul/antrean-ktp/routes.ts"
 import { mountBerkas } from "./modul/berkas/routes.ts"
 import { mountEkspor } from "./modul/ekspor/routes.ts"
 import { FiturRepo } from "./modul/fitur/repo.ts"
@@ -33,9 +36,11 @@ export type AppOptions = {
   anthropicKey?: string
   ocrModel?: string
   fetch?: typeof fetch
+  /** Pembaca foto untuk antrean KTP. Bawaan: tesseract.js di server (data bahasa di folder data/tessdata). */
+  mesinKtp?: Mesin
 }
 
-export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/geo/desa-index.json", import.meta.url), anthropicKey, ocrModel = "claude-sonnet-5-5", fetch: doFetch = fetch }: AppOptions) {
+export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/geo/desa-index.json", import.meta.url), anthropicKey, ocrModel = "claude-sonnet-5-5", fetch: doFetch = fetch, mesinKtp }: AppOptions) {
   const desaList = JSON.parse(readFileSync(geoIndexPath, "utf8")) as { code: string; name: string; kec: string; kecName: string; kab: string; kabName: string }[]
   const desa = new Map<string, DesaInfo>(desaList.map((d) => [d.code, { kec: d.kec, kab: d.kab, name: d.name, kecName: d.kecName, kabName: d.kabName }]))
   const app = new Hono()
@@ -85,6 +90,7 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   })
 
   mountPublik(app, { db, desa, fitur })
+  mountAntreanKtp(app, { db, actor, nik, audit, fitur, mesin: mesinKtp ?? mesinTesseract(fileURLToPath(new URL("../data/tessdata", import.meta.url))) })
   mountLaporan(app, { db, desa, actor, fitur })
   mountPenerima(app, { svc: penerima, actor, audit })
   mountBerkas(app, { db, actor, nik, audit })

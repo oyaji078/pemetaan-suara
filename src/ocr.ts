@@ -1,6 +1,5 @@
 import { api } from "./api"
-import { ktpScore, parseKtpText, type KtpFields } from "../shared/ktp.ts"
-import { parseNik } from "../shared/nik.ts"
+import { parseKtpText, pilihBacaan, type KtpFields } from "../shared/ktp.ts"
 
 export type OcrEngine = "browser" | "claude"
 export type Progress = (fraction: number, label: string) => void
@@ -117,6 +116,21 @@ function enhance(src: HTMLCanvasElement): HTMLCanvasElement {
   return straight
 }
 
+/** Tiga gambar untuk antrean server (base64 JPEG): foto yang disimpan, abu-abu, dan versi diperbaiki. */
+export async function siapkanFoto(file: File) {
+  const warna = await toCanvas(file, 1600)
+  const abu = await toCanvas(file, 1800)
+  toGray(abu)
+  const keciL = async (c: HTMLCanvasElement) => {
+    for (const mutu of [0.85, 0.7, 0.55]) {
+      const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", mutu))
+      if (b && b.size <= 880_000) return toBase64(b)
+    }
+    throw new Error("Foto terlalu besar untuk diproses.")
+  }
+  return { foto: await keciL(warna), abu: await keciL(abu), tajam: await keciL(enhance(abu)) }
+}
+
 const toBase64 = (blob: Blob) =>
   new Promise<string>((ok, fail) => {
     const r = new FileReader()
@@ -163,9 +177,7 @@ export async function readKtp(file: File, engine: OcrEngine, onProgress?: Progre
     label = "Memeriksa ulang dengan perbaikan gambar"
     base = 0.65
     const second = parseKtpText((await worker.recognize(await blobOf(enhance(gray)))).data.text)
-    const bothValid = parseNik(first.nik).ok && parseNik(second.nik).ok
-    // seri -> percobaan 2: gambarnya sudah diluruskan, dan pada uji foto miring selalu dialah yang benar saat keduanya berbeda
-    return { fields: ktpScore(second) >= ktpScore(first) ? second : first, ragu: bothValid && first.nik !== second.nik ? [first.nik, second.nik] : null }
+    return pilihBacaan(first, second)
   } finally {
     await worker.terminate()
   }

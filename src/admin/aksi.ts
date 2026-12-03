@@ -4,6 +4,8 @@ export const AKSI_LABEL: Record<string, string> = {
   "login.gagal": "Gagal masuk (sandi salah)",
   "login.terkunci": "Akun terkunci karena salah sandi",
   logout: "Keluar",
+  "antrean.unggah": "Unggah foto ke antrean KTP",
+  "antrean.buka": "Buka foto di antrean KTP",
   "sandi.ganti": "Mengganti kata sandi",
   "sesi.keluar-lain": "Keluar dari perangkat lain",
   "akun.buat": "Membuat akun",

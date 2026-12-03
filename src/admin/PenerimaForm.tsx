@@ -9,11 +9,11 @@ import { can, inScope, type User } from "../store"
 import { unique, waktuRelatif } from "./shared"
 import BerkasPanel, { kompres, unggah } from "./berkas"
 
-type Props = { user: User; jenis: Jenis; id: string | null; prefill?: Prefill; onOpen: (id: string) => void; onDone: (message?: string) => void }
+type Props = { user: User; jenis: Jenis; id: string | null; prefill?: Prefill; onOpen: (id: string) => void; onDone: (message?: string) => void; onSimpan?: (id: string) => Promise<void> }
 const SOSMED: SosmedKind[] = ["instagram", "facebook", "tiktok"]
 const CONF_LABEL = { ok: "✓ terbaca", low: "periksa", none: "isi manual" } as const
 
-export default function PenerimaForm({ user, jenis, id, prefill, onOpen, onDone }: Props) {
+export default function PenerimaForm({ user, jenis, id, prefill, onOpen, onDone, onSimpan }: Props) {
   const all = useDesaIndex()
   const [initial, setInitial] = useState<Penerima | null | undefined>(id ? undefined : null)
   const [failed, setFailed] = useState<string | null>(null)
@@ -36,12 +36,12 @@ export default function PenerimaForm({ user, jenis, id, prefill, onOpen, onDone 
     )
   if (all === undefined || initial === undefined) return <p className="ad-muted">Memuat…</p>
   if (all === null) return <p className="ad-error">Daftar desa gagal dimuat. Muat ulang halaman.</p>
-  return <Form key={id ?? "baru"} user={user} jenis={initial?.jenis ?? jenis} all={all} initial={initial} prefill={prefill} onOpen={onOpen} onDone={onDone} />
+  return <Form key={id ?? "baru"} user={user} jenis={initial?.jenis ?? jenis} all={all} initial={initial} prefill={prefill} onOpen={onOpen} onDone={onDone} onSimpan={onSimpan} />
 }
 
-type FormProps = { user: User; jenis: Jenis; all: Desa[]; initial: Penerima | null; prefill?: Prefill; onOpen: (id: string) => void; onDone: (message?: string) => void }
+type FormProps = { user: User; jenis: Jenis; all: Desa[]; initial: Penerima | null; prefill?: Prefill; onOpen: (id: string) => void; onDone: (message?: string) => void; onSimpan?: (id: string) => Promise<void> }
 
-function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps) {
+function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: FormProps) {
   const pf = initial ? undefined : prefill // hasil scan hanya untuk data baru
   const [v, setV] = useState({
     nik: initial?.nik ?? pf?.values.nik ?? "", nama: initial?.nama ?? pf?.values.nama ?? "", alamat: initial?.alamat ?? pf?.values.alamat ?? "",
@@ -238,6 +238,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone }: FormProps)
       else if (data.id) setDup({ id: data.id })
       return
     }
+    if (!initial && data.id) await onSimpan?.(data.id)
     const pesan = data.pending
       ? "Tersimpan di wilayah sesuai alamat KTP. Karena di luar wilayah Anda, data tampil ORANYE di daftar Anda (hanya baca) dan tidak dihitung sebagai pekerjaan Anda; akun wilayah itu melihatnya biru."
       : "Data tersimpan."

@@ -16,7 +16,7 @@ assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_dev"), false)
 assert.equal(dbUji("mysql://u:p@127.0.0.1:3318/suarapeta_test"), true)
 assert.ok(dbUji(url), "Cek ini menghapus tabel: nama database wajib berakhiran _test.")
 const db = await openDb(url)
-for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "wilayah", "fitur", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
+for (const t of ["sessions", "penerima", "format_impor", "kunjungan_penerima", "kunjungan", "kontak_wilayah", "audit_log", "ekspor", "berkas", "penerima_riwayat", "program_beasiswa", "wilayah", "fitur", "ktp_antrean", "schema_version", "votes", "users"]) await db.run(`DROP TABLE IF EXISTS ${t}`)
 const NIK_KEY = "test-key-test-key-test-key-test-key-0123"
 await migrate(db, { nikKey: NIK_KEY })
 await migrate(db, { nikKey: NIK_KEY }) // aman diulang
@@ -24,7 +24,16 @@ await seed(db, true)
 assert.ok((await isiWilayah(db)) > 29_000)
 assert.equal(await isiWilayah(db), 0) // peta tidak berubah: tidak ditulis ulang
 assert.deepEqual((await db.all("SELECT tingkat, COUNT(*) AS n FROM wilayah WHERE tingkat > 0 GROUP BY tingkat ORDER BY tingkat")).map((r) => [Number(r.tingkat), Number(r.n)]), [[2, 10], [3, 117], [4, 1180], [5, 27921]])
-const app = createApp(db, { nikKey: NIK_KEY })
+// Pembaca foto tiruan: "gambar" yang diakhiri byte 0 dianggap tak terbaca.
+const bacaanTiruan = { nik: "5203071708970077", nama: "Dari Antrean", tglLahir: "17-08-1997", jk: "LAKI-LAKI", alamat: "", rt: "", rw: "", kelDesa: "PANCOR", kecamatan: "SELONG", kabupaten: "" }
+const mesinKtp = {
+  baca: async (abu: Buffer) => {
+    if (abu.at(-1) === 0) throw new Error("buram")
+    return { fields: bacaanTiruan, ragu: null }
+  },
+  tutup: async () => {},
+}
+const app = createApp(db, { nikKey: NIK_KEY, mesinKtp })
 
 const PANCOR = "ID5203070009"
 const SEKARTEJA = "ID5203070010"
@@ -938,7 +947,7 @@ assert.equal((await call("GET", `/api/penerima/${bersls.id}`, koor2)).sls, slsPa
 
 // ===================== feature flag: server menolak, bukan hanya menyembunyikan =====================
 const atur = (cookie: string | undefined, kode: string, aktif: unknown) => call("PUT", `/api/fitur/${kode}`, cookie, { aktif })
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false })
 assert.deepEqual((await boot()).fitur, { halaman_publik: false })
 assert.equal((await atur(admin2, "scan_ktp", false)).status, 403)
 assert.equal((await call("GET", "/api/fitur", admin2)).status, 403)
@@ -946,7 +955,7 @@ assert.equal((await atur(undefined, "scan_ktp", false)).status, 401)
 assert.equal((await atur(sa, "tidak_ada", false)).status, 404)
 assert.equal((await atur(sa, "scan_ktp", "false")).status, 400)
 assert.equal((await atur(sa, "scan_ktp", false)).error, null)
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false })
 assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970102", nama: "Dari Scan", sumber: "scan" }))).status, 403)
 const lewatImpor = await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970102", nama: "Dari Scan", desa: PANCOR, sumber: "scan" }] })
 assert.equal(lewatImpor.hasil[0].ok, false)
@@ -961,7 +970,7 @@ assert.equal((await call("POST", "/api/impor/format", koor2, { nama: "x", mappin
 assert.equal((await atur(sa, "impor_excel", true)).error, null)
 assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, true)
 const daftarFitur = (await call("GET", "/api/fitur", sa)).rows
-assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false]])
+assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false]])
 
 // ===================== halaman beasiswa publik =====================
 assert.equal((await call("GET", "/api/publik/beasiswa")).status, 404) // bawaan mati
@@ -1009,6 +1018,38 @@ assert.equal((await boot(pimpinan)).user.role, "pimpinan")
 assert.equal((await call("GET", "/api/laporan", koor2)).status, 403) // koordinator desa tanpa izin laporan
 assert.equal((await call("GET", "/api/laporan", amat)).status, 403)
 assert.equal((await atur(sa, "laporan", false)).error, null)
+
+// ===================== antrean foto KTP =====================
+const jpeg = (akhir: number) => Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9, akhir]).toString("base64")
+const kirimQ = (cookie: string, akhir = 1, lain: object = {}) => call("POST", "/api/antrean-ktp", cookie, { nama: "ktp budi.jpg", jenis: "pendukung", foto: jpeg(1), abu: jpeg(akhir), tajam: jpeg(1), ...lain })
+assert.equal((await kirimQ(koor2)).status, 403) // fitur mati
+assert.equal((await atur(sa, "antrean_ktp", true)).error, null)
+assert.equal((await kirimQ(amat)).status, 403)
+assert.equal((await kirimQ(koor2, 1, { foto: Buffer.from("bukan gambar").toString("base64") })).status, 400)
+const baik = (await kirimQ(koor2)).id
+const buram = (await kirimQ(koor2, 0)).id
+assert.ok(baik && buram)
+let q: Res
+for (let i = 0; ; i++) {
+  q = await call("GET", "/api/antrean-ktp", koor2)
+  if (q.menunggu === 0) break
+  assert.ok(i < 100, "antrean tidak selesai")
+  await new Promise((r) => setTimeout(r, 50))
+}
+const barisQ = (id: string) => q.rows.find((r: any) => r.id === id)
+assert.deepEqual([barisQ(baik).status, barisQ(baik).hasil.fields.nik, barisQ(buram).status, barisQ(buram).hasil], ["siap", "5203071708970077", "gagal", null])
+// tersandi di database; gambar bantu dibuang setelah dibaca
+const simpanan = (await db.all("SELECT foto, gambar1, hasil FROM ktp_antrean WHERE id = ?", [baik]))[0]
+assert.ok(!Buffer.from(simpanan.foto).includes(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9])) && Buffer.from(simpanan.gambar1).length === 0 && !String(simpanan.hasil).includes("5203071708970077"))
+// milik sendiri saja, juga terhadap superadmin
+assert.equal((await call("GET", "/api/antrean-ktp", sa)).rows.length, 0)
+assert.equal((await app.request(`/api/antrean-ktp/${baik}/foto`, { headers: { cookie: sa } })).status, 404)
+assert.equal((await call("DELETE", `/api/antrean-ktp/${baik}`, sa)).status, 404)
+const gambarKu = await app.request(`/api/antrean-ktp/${baik}/foto`, { headers: { cookie: koor2 } })
+assert.deepEqual([gambarKu.status, Buffer.from(await gambarKu.arrayBuffer()).toString("base64")], [200, jpeg(1)])
+assert.equal((await call("DELETE", `/api/antrean-ktp/${baik}`, koor2)).error, null)
+assert.equal((await call("GET", "/api/antrean-ktp", koor2)).rows.length, 1)
+assert.equal((await atur(sa, "antrean_ktp", false)).error, null)
 
 // header keamanan + health
 const hres = await app.request("/api/health")

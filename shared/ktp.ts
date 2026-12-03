@@ -168,3 +168,10 @@ export function ktpScore(f: KtpFields): number {
   const cocok = nik.ok && !!f.tglLahir && nik.lahir === f.tglLahir.split("-").reverse().join("-")
   return (nik.ok ? 4 + (cocok ? 1 : 0) + (nik.kec ? 1 : 0) : f.nik ? 1 : 0) + (f.nama.length >= 3 ? 1 : 0) + (f.rt && f.rw ? 1 : 0) + (f.kelDesa ? 1 : 0) + (f.kecamatan ? 1 : 0) + (f.tglLahir ? 1 : 0)
 }
+
+/** Pilih antara dua percobaan baca. `ragu`: keduanya memberi NIK sah tetapi berbeda, jadi salah satunya salah baca. */
+export function pilihBacaan(satu: KtpFields, dua: KtpFields): { fields: KtpFields; ragu: [string, string] | null } {
+  const beda = parseNik(satu.nik).ok && parseNik(dua.nik).ok && satu.nik !== dua.nik
+  // seri -> percobaan 2: gambarnya sudah diluruskan, dan pada uji foto miring selalu dialah yang benar saat keduanya berbeda
+  return { fields: ktpScore(dua) >= ktpScore(satu) ? dua : satu, ragu: beda ? [satu.nik, dua.nik] : null }
+}

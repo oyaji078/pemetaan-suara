@@ -29,3 +29,6 @@ logs/
 /cadangan/
 /public/geo.cadangan-*/
 /public/geo.next/
+
+# Data bahasa OCR yang diunduh server
+/data/
