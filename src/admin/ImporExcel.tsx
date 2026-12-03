@@ -57,6 +57,7 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
   const places = useMemo(() => new Map((all ?? []).map((d) => [d.code, d])), [all])
 
   function applySheet(s: Sheet[], idx: number, tpls: Template[], hr = detectHeaderRow(s[idx].rows)) {
+    setLewati(new Set())
     const rows = s[idx].rows
     const width = Math.max(1, ...rows.slice(0, 60).map((r) => r.length))
     const hdr = Array.from({ length: width }, (_, i) => rows[hr]?.[i] ?? "")
@@ -165,7 +166,14 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
   }
   const kinds = useMemo(() => items.map(kindOf), [items, ver]) // eslint-disable-line
   const count = (k: Kind[]) => kinds.filter((x) => k.includes(x.kind)).length
-  const ready = items.filter((_, n) => ["ok", "warn", "pending"].includes(kinds[n].kind))
+  const bisa = items.filter((_, n) => ["ok", "warn", "pending"].includes(kinds[n].kind))
+  const [lewati, setLewati] = useState<Set<number>>(new Set()) // baris yang sengaja tidak diimpor
+  const ready = bisa.filter((i) => !lewati.has(i.row))
+  const pilih = (rows: number[], ikut: boolean) => setLewati((lama) => {
+    const s = new Set(lama)
+    for (const r of rows) ikut ? s.delete(r) : s.add(r)
+    return s
+  })
   const shown = items.map((it, n) => ({ it, k: kinds[n] })).filter((x) => !onlyBad || ["error", "dup"].includes(x.k.kind))
 
   async function runImport() {
@@ -185,7 +193,7 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
   const problems = results
     ? items.flatMap((it, n) => {
         const r = results.get(it.row)
-        return r?.ok ? [] : [{ it, why: r?.error ? [r.error] : kinds[n].msgs.filter(Boolean) }]
+        return r?.ok ? [] : [{ it, why: r?.error ? [r.error] : lewati.has(it.row) ? ["Tidak dipilih"] : kinds[n].msgs.filter(Boolean) }]
       })
     : []
 
@@ -317,12 +325,22 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
           </p>
           {error && <p className="ad-error" role="alert">{error}</p>}
 
+          <div className="ad-actions">
+            <button className="ad-secondary ad-sm" onClick={() => pilih(bisa.map((i) => i.row), true)}>Pilih semua yang siap</button>
+            <button className="ad-secondary ad-sm" onClick={() => pilih(bisa.map((i) => i.row), false)}>Kosongkan pilihan</button>
+            <span className="ad-muted">{fmt(ready.length)} dari {fmt(bisa.length)} baris siap dipilih untuk diimpor</span>
+          </div>
+
           <DataTable
             caption="Pratinjau data yang akan diimpor"
             rows={shown.slice((page - 1) * per, page * per)}
             rowKey={({ it }) => String(it.row)}
             rowTone={({ k }) => (k.kind === "pending" ? "orange" : k.kind === "error" || k.kind === "dup" ? "red" : undefined)}
             cols={[
+              { key: "p", head: "Impor", cell: ({ it }) => {
+                const siap = bisa.some((x) => x.row === it.row)
+                return <input type="checkbox" aria-label={`Impor baris ${it.row + headerRow + 2}`} disabled={!siap} checked={siap && !lewati.has(it.row)} onChange={(e) => pilih([it.row], e.target.checked)} />
+              } },
               { key: "b", head: "Baris", className: "nowrap", cell: ({ it }) => it.row + headerRow + 2 },
               { key: "n", head: "Nama dan NIK", cell: ({ it }) => (<><strong>{it.input?.nama ?? (String(it.rec.nama ?? "") || "(tanpa nama)")}</strong><small className="mono">{it.input ? maskNik(it.input.nik) : String(it.rec.nik ?? "-").slice(0, 20)}</small></>) },
               { key: "w", head: "Desa", cell: ({ it }) => (it.input ? places.get(it.input.desa)?.name ?? it.input.desa : <span className="ad-muted">–</span>) },
@@ -358,7 +376,7 @@ export default function ImporExcel({ jenis, onBack, onDone }: { jenis: Jenis; on
             <>
               <p className="ad-big">{fmt([...results.values()].filter((r) => r.ok).length)} <small>baris berhasil diimpor</small></p>
               <p className="ad-muted">
-                {fmt([...results.values()].filter((r) => r.ok && r.pending).length)} di luar wilayah Anda (oranye) · {fmt([...results.values()].filter((r) => !r.ok && r.duplikat).length)} ternyata sudah terdata · {fmt([...results.values()].filter((r) => !r.ok && !r.duplikat).length)} gagal · {fmt(items.length - ready.length)} dilewati karena bermasalah
+                {fmt([...results.values()].filter((r) => r.ok && r.pending).length)} di luar wilayah Anda (oranye) · {fmt([...results.values()].filter((r) => !r.ok && r.duplikat).length)} ternyata sudah terdata · {fmt([...results.values()].filter((r) => !r.ok && !r.duplikat).length)} gagal · {fmt(items.length - ready.length)} dilewati (bermasalah atau tidak dipilih)
               </p>
               <div className="ad-actions">
                 {problems.length > 0 && (

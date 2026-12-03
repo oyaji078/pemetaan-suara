@@ -947,7 +947,7 @@ assert.equal((await call("GET", `/api/penerima/${bersls.id}`, koor2)).sls, slsPa
 
 // ===================== feature flag: server menolak, bukan hanya menyembunyikan =====================
 const atur = (cookie: string | undefined, kode: string, aktif: unknown) => call("PUT", `/api/fitur/${kode}`, cookie, { aktif })
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false })
 assert.deepEqual((await boot()).fitur, { halaman_publik: false })
 assert.equal((await atur(admin2, "scan_ktp", false)).status, 403)
 assert.equal((await call("GET", "/api/fitur", admin2)).status, 403)
@@ -955,7 +955,7 @@ assert.equal((await atur(undefined, "scan_ktp", false)).status, 401)
 assert.equal((await atur(sa, "tidak_ada", false)).status, 404)
 assert.equal((await atur(sa, "scan_ktp", "false")).status, 400)
 assert.equal((await atur(sa, "scan_ktp", false)).error, null)
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, laporan: false, antrean_ktp: false, bank_data: false })
 assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970102", nama: "Dari Scan", sumber: "scan" }))).status, 403)
 const lewatImpor = await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970102", nama: "Dari Scan", desa: PANCOR, sumber: "scan" }] })
 assert.equal(lewatImpor.hasil[0].ok, false)
@@ -970,7 +970,7 @@ assert.equal((await call("POST", "/api/impor/format", koor2, { nama: "x", mappin
 assert.equal((await atur(sa, "impor_excel", true)).error, null)
 assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, true)
 const daftarFitur = (await call("GET", "/api/fitur", sa)).rows
-assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false]])
+assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false]])
 
 // ===================== halaman beasiswa publik =====================
 assert.equal((await call("GET", "/api/publik/beasiswa")).status, 404) // bawaan mati
@@ -1050,6 +1050,28 @@ assert.deepEqual([gambarKu.status, Buffer.from(await gambarKu.arrayBuffer()).toS
 assert.equal((await call("DELETE", `/api/antrean-ktp/${baik}`, koor2)).error, null)
 assert.equal((await call("GET", "/api/antrean-ktp", koor2)).rows.length, 1)
 assert.equal((await atur(sa, "antrean_ktp", false)).error, null)
+
+// ===================== ekspor sebagian (Bank Data) =====================
+await db.run("DELETE FROM ekspor") // batas 5 ekspor per hari diuji di bagian sebelumnya
+const barisBd = (await call("GET", "/api/penerima?jenis=beasiswa&limit=100", sa)).rows
+const duaId = barisBd.filter((r: any) => r.desa === PANCOR).slice(0, 2).map((r: any) => r.id)
+assert.equal(duaId.length, 2)
+const mintaBd = (cookie: string, lain: object) => call("POST", "/api/ekspor", cookie, { jenis: "beasiswa", alasan: "Untuk uji ekspor sebagian", pii: false, ...lain })
+assert.equal((await mintaBd(sa, { ids: duaId })).status, 403) // fitur mati
+assert.equal((await atur(sa, "bank_data", true)).error, null)
+const sebagian = await mintaBd(sa, { ids: duaId, kolom: ["Nama", "NIK", "Jenjang", "Karangan"] })
+assert.equal(sebagian.error, null)
+assert.deepEqual([sebagian.kolom, sebagian.rows.length], [["Nama", "Jenjang"], 2]) // tanpa data pribadi, NIK tidak ikut walau diminta
+const lengkapPii = await mintaBd(sa, { ids: duaId, kolom: ["Nama", "NIK", "Email"], pii: true })
+assert.deepEqual([lengkapPii.kolom, String(lengkapPii.rows[0][1]).length], [["Nama", "NIK", "Email"], 16])
+assert.deepEqual((await mintaBd(sa, { filter: { desa: PANCOR, jenjang: "SMA", jenis: "pendukung" } })).rows.every((r: any) => r.includes("Pancor") && r.includes("SMA")), true)
+assert.equal((await mintaBd(sa, { ids: [] })).status, 400)
+assert.equal((await mintaBd(sa, { ids: "semua" })).status, 400)
+// id di luar wilayah pemohon tidak ikut
+const mintaKoor = await mintaBd(koor2, { ids: [...duaId, ...barisBd.filter((r: any) => !r.desa.startsWith("ID5203070")).slice(0, 1).map((r: any) => r.id)] })
+assert.equal(mintaKoor.error, null)
+assert.equal((await call("GET", "/api/ekspor", koor2)).saya.find((r: any) => r.id === mintaKoor.id).baris, 2)
+assert.equal((await atur(sa, "bank_data", false)).error, null)
 
 // header keamanan + health
 const hres = await app.request("/api/health")

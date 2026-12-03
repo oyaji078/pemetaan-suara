@@ -226,6 +226,7 @@ export const berkas = mysqlTable("berkas", {
 })
 
 export const ekspor = mysqlTable("ekspor", {
+  saring: text("saring"), // JSON `Saring`, kosong = semua baris dalam wilayah
   id: varchar("id", { length: 40 }).primaryKey(),
   nomor: varchar("nomor", { length: 20 }).notNull(),
   pemohonId: varchar("pemohon_id", { length: 40 }).notNull(),

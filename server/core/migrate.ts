@@ -221,6 +221,13 @@ export const STEPS: Step[] = [
       await addIndex(db, "i_antrean_status", "ktp_antrean (status, dibuat)")
     },
   },
+  {
+    // Ekspor sebagian: baris terpilih, saringan, dan kolom pilihan (JSON; kosong = semua seperti sebelumnya).
+    v: 14,
+    run: async (db) => {
+      await addCol(db, "ekspor", "saring TEXT")
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

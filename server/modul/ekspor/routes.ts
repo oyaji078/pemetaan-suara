@@ -6,12 +6,13 @@ import type { Db } from "../../core/db.ts"
 import type { NikCrypto } from "../../core/nikcrypto.ts"
 import type { DesaInfo } from "../../core/wilayah.ts"
 import { EksporRepo } from "./repo.ts"
+import type { FiturService } from "../fitur/service.ts"
 import { EksporService } from "./service.ts"
 
-type Deps = { db: Db; actor: (c: Context) => Promise<User | null>; nik: NikCrypto; audit: Audit; desa: Map<string, DesaInfo> }
+type Deps = { db: Db; actor: (c: Context) => Promise<User | null>; nik: NikCrypto; audit: Audit; desa: Map<string, DesaInfo>; fitur: FiturService }
 
-export function mountEkspor(app: Hono, { db, actor, nik, audit, desa }: Deps) {
-  const svc = new EksporService(new EksporRepo(db.orm, nik), nik, desa)
+export function mountEkspor(app: Hono, { db, actor, nik, audit, desa, fitur }: Deps) {
+  const svc = new EksporService(new EksporRepo(db.orm, nik), nik, desa, fitur)
   const tolak = (c: Context, g: Gagal) => c.json({ error: g.error, ...(g.status === 429 ? { kode: "batas" } : {}) }, g.status)
   const body = async (c: Context) => (await c.req.json().catch(() => ({}))) ?? {}
   const masukDulu = (f: (c: Context, me: User) => Promise<Response>) => async (c: Context) => {

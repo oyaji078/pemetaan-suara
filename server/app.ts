@@ -94,7 +94,7 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
   mountLaporan(app, { db, desa, actor, fitur })
   mountPenerima(app, { svc: penerima, actor, audit })
   mountBerkas(app, { db, actor, nik, audit })
-  mountEkspor(app, { db, actor, nik, audit, desa })
+  mountEkspor(app, { db, actor, nik, audit, desa, fitur })
   mountKunjungan(app, { db, actor, desa, audit, nik })
   mountOcr(app, { actor, apiKey: anthropicKey, model: ocrModel, fetch: doFetch, aktif: () => fitur.aktif("scan_ktp") })
   mountAkun(app, { db, actor, desa, audit, nik })

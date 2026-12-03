@@ -2,26 +2,15 @@ import { useCallback, useEffect, useState } from "react"
 import { api } from "../api"
 import { fmt } from "../data"
 import { can, type User } from "../store"
-import { downloadSheets } from "../xlsxio"
+import { simpanEkspor as simpan, type Format, type HasilEkspor as Hasil } from "./unduh"
 import { Badge, DataTable, usePrompt } from "./ui"
 import { waktuRelatif } from "./shared"
 
-type Req = { id: string; nomor: string; pemohon: string; role: string; jenis: string; pii: boolean; alasan: string; status: string; catatan: string; penyetuju: string; dibuat: string; kedaluwarsa: string; unduhan: number; baris: number }
-type Hasil = { kolom: string[]; rows: (string | number)[][]; info: { nomor: string; pemohon: string; waktu: string; alasan: string; pii: boolean } }
+type Req = { pilihan: string; id: string; nomor: string; pemohon: string; role: string; jenis: string; pii: boolean; alasan: string; status: string; catatan: string; penyetuju: string; dibuat: string; kedaluwarsa: string; unduhan: number; baris: number }
 const STATUS: Record<string, [string, "green" | "orange" | "blue" | "red" | undefined]> = {
   menunggu: ["Menunggu persetujuan", "orange"], disetujui: ["Disetujui", "green"], ditolak: ["Ditolak", "red"], kedaluwarsa: ["Kedaluwarsa", undefined], langsung: ["Langsung", "blue"],
 }
 const JENIS = { pendukung: "Relawan", beasiswa: "Penerima beasiswa" } as const
-
-/** Unduh data dengan lembar "Info unduhan" (pengunduh, waktu, alasan, nomor) dan penjaga rumus: sel diawali = + - @ diberi tanda kutip. */
-async function simpan(h: Hasil, jenis: string) {
-  const aman = (v: string | number) => (typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : v)
-  const tgl = new Date().toISOString().slice(0, 10)
-  await downloadSheets(`${jenis}_${tgl}_${h.info.nomor}.xlsx`, [
-    { name: "Data", rows: [h.kolom, ...h.rows.map((r) => r.map(aman))] },
-    { name: "Info unduhan", rows: [["Nomor", h.info.nomor], ["Diunduh oleh", h.info.pemohon], ["Waktu", h.info.waktu], ["Alasan", h.info.alasan], ["Memuat data pribadi", h.info.pii ? "Ya" : "Tidak"], ["Catatan", "Berkas ini rahasia dan tercatat atas nama pengunduh. Dilarang disebarkan."]] },
-  ])
-}
 
 /** Ekspor data terkendali: Superadmin langsung; akun lain mengajukan dan atasan menyetujui (berlaku 24 jam, 2 kali unduh). */
 export default function Ekspor({ user }: { user: User }) {
@@ -56,10 +45,10 @@ export default function Ekspor({ user }: { user: User }) {
     setAlasan("")
     muat()
   }
-  async function unduh(r: Req) {
+  async function unduh(r: Req, format: Format) {
     const { data: d } = await api<Hasil>("GET", `/api/ekspor/${r.id}/data`)
     if (d.error) return setMsg({ ok: false, teks: d.error })
-    await simpan(d as Hasil, r.jenis)
+    await simpan(d as Hasil, r.jenis, format)
     muat()
   }
   const putus = async (r: Req, aksi: "setujui" | "tolak", body: unknown) => {
@@ -70,13 +59,13 @@ export default function Ekspor({ user }: { user: User }) {
   const kolomReq = (r: Req, mode: "saya" | "putus") => [
     { key: "no", head: "Nomor", className: "nowrap mono", cell: (x: Req) => x.nomor },
     ...(mode === "putus" ? [{ key: "p", head: "Pemohon", cell: (x: Req) => x.pemohon }] : []),
-    { key: "j", head: "Data", cell: (x: Req) => (<>{JENIS[x.jenis as keyof typeof JENIS]}<small>{fmt(x.baris)} baris{x.pii ? " · memuat data pribadi" : ""}</small></>) },
+    { key: "j", head: "Data", cell: (x: Req) => (<>{JENIS[x.jenis as keyof typeof JENIS]}<small>{fmt(x.baris)} baris{x.pii ? " · memuat data pribadi" : ""} · {x.pilihan}</small></>) },
     { key: "a", head: "Alasan", cell: (x: Req) => (<>{x.alasan}{x.catatan && <small>Catatan: {x.catatan}</small>}</>) },
     { key: "s", head: "Status", cell: (x: Req) => <Badge tone={STATUS[x.status]?.[1]}>{STATUS[x.status]?.[0] ?? x.status}</Badge> },
     { key: "w", head: "Diajukan", className: "nowrap", cell: (x: Req) => waktuRelatif(x.dibuat) },
     { key: "aksi", head: <span className="ad-sr">Aksi</span>, className: "aksi", cell: (x: Req) => mode === "saya" ? (
       x.status === "disetujui" && new Date(x.kedaluwarsa).getTime() > Date.now() && x.unduhan < 2
-        ? <button className="ad-primary ad-sm" onClick={() => unduh(x)}>Unduh ({2 - x.unduhan} kali lagi)</button>
+        ? <div className="ad-actions"><button className="ad-primary ad-sm" onClick={() => unduh(x, "excel")}>Excel</button><button className="ad-secondary ad-sm" onClick={() => unduh(x, "pdf")}>PDF</button><small className="ad-muted">{2 - x.unduhan} kali lagi</small></div>
         : x.status === "disetujui" ? <span className="ad-muted">Habis</span> : null
     ) : x.status === "menunggu" ? (
       <div className="ad-actions">
