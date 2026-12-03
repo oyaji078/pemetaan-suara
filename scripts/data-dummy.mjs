@@ -140,8 +140,8 @@ if (!(await db.all("SELECT id FROM kunjungan WHERE catatan LIKE '[CONTOH]%' LIMI
   }
 }
 
-// Halaman publik dan Laporan dibuka supaya bisa dilihat (bawaannya mati; matikan lagi di menu Fitur).
-for (const f of FITUR.filter((f) => !f.bawaan)) await fitur.ubah(sa, f.kode, true)
+// Fitur baru dinyalakan supaya bisa dilihat (bawaannya mati; matikan lagi di menu Fitur).
+for (const f of FITUR.filter((f) => !f.bawaan && f.kode !== "hapus_otomatis")) await fitur.ubah(sa, f.kode, true) // jangan pernah menyalakan penghapusan permanen
 
 console.log(`Ditambahkan: ${baru} orang, ${jumlahKunjungan} kunjungan.`)
 console.log(`Akun contoh (sandi ${SANDI}): ${AKUN.map((a) => a[1]).join(", ")}`)

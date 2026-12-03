@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Icon } from "../Icon"
 import { api } from "../api"
-import { fmt, useDesaIndex } from "../data"
+import { fmt, useDesaIndex, loadSls } from "../data"
 import { JENIS_LABEL, JENJANG, STATUS, STATUS_LABEL, type Jenis, type Penerima as P } from "../../shared/penerima.ts"
 import { can, type User, useStore } from "../store"
 import type { Prefill } from "../../shared/ktp.ts"
@@ -275,6 +275,11 @@ function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: U
     api<{ rows: NonNullable<typeof riwayat> }>("GET", `/api/penerima/${p.id}/riwayat`).then(({ data }) => setRiwayat(data.rows ?? []))
   }, [p.id])
   const beasiswa = p.jenis === "beasiswa"
+  const [namaSls, setNamaSls] = useState("")
+  useEffect(() => {
+    setNamaSls("")
+    if (p.sls) loadSls(p.desa).then((d) => setNamaSls(d.find((s) => s.code === p.sls)?.name ?? p.sls))
+  }, [p.desa, p.sls])
   return (
     <Drawer
       title={p.nama}
@@ -294,17 +299,17 @@ function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: U
         </p>
       )}
       <Rincian judul="Identitas (dari NIK)" items={[
-        ["Jenis kelamin", JK[p.jk]], ["Tanggal lahir", tglID(p.lahir)], ["Umur", `${umurDari(p.lahir)} tahun`], ["No. KK", p.kk],
+        ["Jenis kelamin", JK[p.jk]], ["Tanggal lahir", tglID(p.lahir)], ["Umur", `${umurDari(p.lahir)} tahun`], ["Tempat lahir", p.tempat], ["No. KK", p.kk],
       ]} />
       <Rincian judul="Alamat" items={[
-        ["Alamat", p.alamat], ["RT / RW", p.rt || p.rw ? `${p.rt || "-"} / ${p.rw || "-"}` : ""],
+        ["Alamat", p.alamat], ["Dusun", p.dusun], ["SLS", namaSls], ["RT / RW", p.rt || p.rw ? `${p.rt || "-"} / ${p.rw || "-"}` : ""],
         ["Desa/kelurahan", place?.name ?? p.desa], ["Kecamatan", place?.kecName ?? ""], ["Kabupaten/kota", place?.kabName ?? ""],
         ["Koordinat rumah", p.lat != null && p.lng != null ? `${p.lat}, ${p.lng}` : ""],
       ]} />
       {beasiswa && (
         <>
           <Rincian judul="Sekolah dan beasiswa" items={[
-            ["Sekolah", p.sekolah], ["Jenjang / kelas", [p.jenjang, p.kelas].filter(Boolean).join(" ")], ["Program", p.program], ["Tahun", p.tahun ?? ""],
+            ["Sekolah", p.sekolah], ["NISN / NIM", p.nisn], ["Jurusan", p.jurusan], ["Halaman publik", p.setujuPublik ? "Nama boleh ditampilkan" : "Nama tidak ditampilkan"], ["Jenjang / kelas", [p.jenjang, p.kelas].filter(Boolean).join(" ")], ["Program", p.program], ["Tahun", p.tahun ?? ""],
             ["Nominal", p.nominal != null ? `Rp ${p.nominal.toLocaleString("id-ID")}` : ""], ["Periode", p.mulai || p.selesai ? `${tglID(p.mulai) || "?"} s.d. ${tglID(p.selesai) || "?"}` : ""],
             ["Status", STATUS_LABEL[p.status] + (p.alasan ? ` (${p.alasan})` : "")],
           ]} />
@@ -312,6 +317,7 @@ function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { user: U
         </>
       )}
       <Rincian judul="Kontak" items={[
+        ["Email", p.email],
         ["Telepon", p.hp ? <>{p.hp}{p.hp.startsWith("0") && !p.hp.includes("•") && <> · <a href={`https://wa.me/62${p.hp.slice(1)}`} target="_blank" rel="noopener noreferrer" style={{ color: "var(--brand)" }}>WhatsApp</a></>}</> : ""],
         ...(Object.entries(p.sosmed) as [string, string][]).map(([k, url]): [string, React.ReactNode] => [k, <a href={url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--brand)" }}>{url}</a>]),
       ]} />

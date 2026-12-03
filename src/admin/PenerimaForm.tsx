@@ -72,6 +72,8 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
   const [tab, setTab] = useState<"identitas" | "alamat" | "sekolah" | "kontak" | "berkas" | "riwayat">("identitas")
   const [stage, setStage] = useState<{ profil?: File; ktp?: File }>({})
   const [unggahMsg, setUnggahMsg] = useState<string | null>(null)
+  const pratinjau = useMemo(() => ({ profil: stage.profil && URL.createObjectURL(stage.profil), ktp: stage.ktp && URL.createObjectURL(stage.ktp) }), [stage])
+  useEffect(() => () => Object.values(pratinjau).forEach((u) => u && URL.revokeObjectURL(u)), [pratinjau])
   const [kondisi, setKondisi] = useState<string[]>(initial?.kondisi ?? [])
   const [setuju, setSetuju] = useState(initial?.setujuPublik ?? false)
   const [mirip, setMirip] = useState<{ id?: string } | null>(null)
@@ -258,7 +260,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
       </button>
       <div className={`ad-cv-head ${jenis !== "beasiswa" ? "ad-cv-head-simple" : ""}`}>
         {jenis === "beasiswa" && <label className="ad-cv-photo" title={initial ? "Kelola foto di tab Foto & berkas" : "Klik untuk memilih foto profil"} onClick={initial ? () => setTab("berkas") : undefined}>
-          {stage.profil ? <img src={URL.createObjectURL(stage.profil)} alt="Pratinjau foto profil" /> : initial?.foto ? <img src={`/api/berkas/${initial.foto}`} alt="Foto profil" /> : <><Icon name="camera" size={25} /><span>Tambah foto</span></>}
+          {stage.profil ? <img src={pratinjau.profil} alt="Pratinjau foto profil" /> : initial?.foto ? <img src={`/api/berkas/${initial.foto}`} alt="Foto profil" /> : <><Icon name="camera" size={25} /><span>Tambah foto</span></>}
           {!initial && <input type="file" accept="image/*" hidden onChange={(e) => (e.target.files?.[0] && setStage({ ...stage, profil: e.target.files[0] }), (e.target.value = ""))} />}
         </label>}
         <div className="ad-cv-identity">
@@ -609,7 +611,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
                     <h3>{j === "profil" ? "Foto profil" : "Foto KTP"}</h3>
                     {stage[j] ? (
                       <div className="ad-slot-have">
-                        <img src={URL.createObjectURL(stage[j]!)} alt="" />
+                        <img src={pratinjau[j]} alt="" />
                         <div className="ad-file-meta"><strong>{stage[j]!.name}</strong><span>{Math.round(stage[j]!.size / 1000)} KB</span></div>
                         <button type="button" className="ad-danger ad-sm" onClick={() => setStage({ ...stage, [j]: undefined })}>Buang</button>
                       </div>

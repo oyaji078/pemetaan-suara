@@ -24,6 +24,17 @@ const TOPIK: Topik[] = [
     "Pemilik akun wajib mengganti kata sandi saat masuk pertama. Lupa kata sandi: atasan memakai Reset sandi untuk membuat yang sementara baru." ], tampil: (u) => can(u, "akun.kelola") },
   { judul: "Ekspor data", isi: [
     "Superadmin mengunduh langsung. Akun lain mengajukan dengan alasan; atasan menyetujui (bisa mencabut data pribadi). Berlaku 24 jam dan maksimal 2 kali unduh. Berkas berisi lembar Info unduhan dan tercatat atas nama pengunduh." ], tampil: (u) => can(u, "ekspor.ajukan") || can(u, "ekspor.langsung") },
+  { judul: "Antrean KTP", isi: [
+    "Menu Antrean KTP: pilih banyak foto sekaligus. Setelah unggahan selesai Anda boleh menutup aplikasi; server membaca satu per satu dan menampilkan perkiraan waktu.",
+    "Setiap hasil diperiksa lewat Periksa dan simpan; fotonya otomatis menjadi berkas KTP data itu. Foto di antrean hanya bisa Anda buka dan dihapus setelah 30 hari." ], tampil: (u) => can(u, "tulis") },
+  { judul: "Bank Data", isi: [
+    "Semua isian dalam satu tabel. Pilih kolom, saring, centang baris, lalu unduh Excel atau PDF. Unduhan mengikuti aturan menu Ekspor data." ], tampil: (u) => u.role !== "pimpinan" },
+  { judul: "Laporan", isi: [
+    "Pilih periode dan wilayah, lalu Cetak / simpan PDF. Laporan hanya memuat angka dan nama akun penginput." ], tampil: (u) => can(u, "laporan.lihat") },
+  { judul: "Halaman beasiswa publik", isi: [
+    "Siapa pun bisa melihat jumlah penerima. Nama hanya tampil bila di formulir (tab Sekolah & beasiswa) dicentang bahwa yang bersangkutan, atau orang tua/walinya, setuju." ], tampil: (u) => can(u, "tulis") },
+  { judul: "Verifikasi dua langkah", isi: [
+    "Menu Akun saya: siapkan dengan aplikasi autentikator di ponsel. Sesudah aktif, masuk memerlukan kata sandi dan kode 6 angka." ] },
   { judul: "Grafik di Beranda", isi: [
     "Data baru per hari, sebaran umur dan jenis kelamin (dari NIK), serta jumlah per kecamatan/desa/RT menurut cakupan akun Anda. Setiap grafik punya tombol Lihat sebagai tabel." ] },
 ]

@@ -1,6 +1,6 @@
 # Rencana peningkatan Jejak Suara (peta jalan)
 
-Status: **urutan, MySQL untuk pengembangan, dan daftar enkripsi disetujui (2026-12-02)**. Belum ada fitur di dokumen ini yang dibangun.
+Status: **urutan, MySQL untuk pengembangan, dan daftar enkripsi disetujui (2026-12-02)**. **Semua tahap selesai dibangun 2026-12-03** (lihat [rencana kerja](../plans/2026-12-03-selesaikan-semua-tahap.md)); bagian "Kondisi sekarang" di bawah adalah keadaan sebelumnya.
 Ini beberapa pekerjaan terpisah. Yang disetujui sekarang cukup urutannya; tiap tahap dirancang rinci tersendiri sebelum dikerjakan.
 
 ## Tujuan

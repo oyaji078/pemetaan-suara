@@ -1,7 +1,7 @@
 // Cek migrasi enkripsi atas data lama: node server/core/migrate.check.ts   (database uji; tabelnya DIHAPUS)
 import assert from "node:assert/strict"
 import { createApp } from "../app.ts"
-import { seed } from "../seed.ts"
+import { hashPassword } from "../auth.ts"
 import { dbUji, migrate, openDb } from "./db.ts"
 import { nikCrypto } from "./nikcrypto.ts"
 
@@ -16,7 +16,9 @@ for (const r of await db.all("SELECT table_name AS t FROM information_schema.tab
 
 // ---- keadaan sebelum enkripsi: skema v8 dengan teks biasa ----
 await migrate(db, { sampai: 8 })
-await seed(db, true)
+// Akun ditulis dengan SQL mentah: skema lama belum punya kolom-kolom yang ditambahkan sesudahnya.
+for (const [id, nama, sandi] of [["u1", "superadmin", "super123"], ["u2", "admin", "admin123"]])
+  await db.run("INSERT INTO users (id, nama, username, pass_hash, role, scope, aktif) VALUES (?,?,?,?,?,?,1)", [id, nama, nama, await hashPassword(sandi), nama, nama === "admin" ? '["ID5203"]' : "[]"])
 const foto = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4])
 const ktp = k.encryptBytes(foto)
 const tambah = (id: string, nik: string, isi: Record<string, unknown>) => {

@@ -50,7 +50,7 @@ export default function Pengaturan() {
   return (
     <>
       <div className="ad-head">
-        <h1 className="ad-title">Pengaturan</h1>
+        <h1 className="ad-title">Master data</h1>
         <button className="ad-primary" onClick={() => buka()}>Tambah program</button>
       </div>
       <p className="ad-muted">Master program beasiswa. Program yang nonaktif tidak muncul sebagai pilihan baru, tetapi data lama tetap utuh.</p>
@@ -82,7 +82,7 @@ export default function Pengaturan() {
               <div className="ad-kpi"><span>Desa/kelurahan</span><b>{fmt(geo.totalDesa)}</b><small>{fmt(geo.jumlah.adm4)} berkas kecamatan</small></div>
               <div className="ad-kpi"><span>Batas RT/RW (SLS)</span><b>{fmt(geo.totalDesa - geo.tanpaSls.reduce((a, x) => a + x.n, 0))}</b><small>{fmt(geo.tanpaSls.reduce((a, x) => a + x.n, 0))} desa belum punya</small></div>
             </div>
-            {geo.tanpaSls.length > 0 && <p className="ad-warn">Desa tanpa batas RT/RW: {geo.tanpaSls.map((x) => `${x.kab} (${x.n})`).join(", ")}. Layanan sumber (BPS) sedang tidak bisa diakses; coba lagi dengan <code>node scripts/fetch-sls.mjs &lt;folder&gt; 2025_1 --missing</code>, lalu terapkan dengan <code>node scripts/geo-apply.mjs &lt;folder&gt; --kering</code>.</p>}
+            {geo.tanpaSls.length > 0 && <p className="ad-warn">Desa tanpa batas RT/RW: {geo.tanpaSls.map((x) => `${x.kab} (${x.n})`).join(", ")}. Data sumbernya (BPS) belum bisa diunduh; pengelola server bisa melengkapinya nanti.</p>}
           </>
         )}
       </section>
