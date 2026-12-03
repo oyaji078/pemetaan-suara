@@ -48,6 +48,7 @@ export const sessions = mysqlTable("sessions", {
 export const penerima = mysqlTable("penerima", {
   id: varchar("id", { length: 40 }).primaryKey(),
   nikEnc: text("nik_enc").notNull(),
+  nikAsli: varchar("nik_asli", { length: 16 }).notNull().default(""), // terbaca di database (jaga-jaga kunci hilang); dibuang saat baris dibaca
   nikHash: char("nik_hash", { length: 64 }).notNull().unique(),
   nikMask: varchar("nik_mask", { length: 20 }).notNull(),
   nama: varchar("nama", { length: 120 }).notNull(),

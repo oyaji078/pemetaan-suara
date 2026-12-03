@@ -194,6 +194,15 @@ export const STEPS: Step[] = [
       await addCol(db, "penerima", "sls VARCHAR(20) NOT NULL DEFAULT ''")
     },
   },
+  {
+    // NIK terbaca, diminta pemilik data sebagai jaga-jaga bila NIK_KEY hilang. Siapa pun yang memegang database bisa membacanya.
+    v: 11,
+    run: async (db, k) => {
+      if (!k) throw new Error("NIK_KEY wajib diisi untuk mengisi NIK terbaca (migrasi 11).")
+      await addCol(db, "penerima", "nik_asli VARCHAR(16) NOT NULL DEFAULT ''")
+      for (const r of await db.all("SELECT id, nik_enc FROM penerima WHERE nik_asli = ''")) await db.run("UPDATE penerima SET nik_asli = ? WHERE id = ?", [k.decrypt(String(r.nik_enc)), r.id])
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

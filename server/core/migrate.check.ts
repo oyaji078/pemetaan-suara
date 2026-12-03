@@ -66,6 +66,9 @@ await db.run("DELETE FROM schema_version WHERE v = 9")
 await migrate(db, { nikKey: KEY })
 await periksa()
 
+// ---- NIK terbaca (jaga-jaga bila kunci hilang): terisi dari baris lama, tidak pernah dikirim lewat API ----
+assert.equal((await satu("SELECT nik_asli FROM penerima WHERE id = 'p-isi'")).nik_asli, "5203071708970001")
+
 // ---- API membaca teks asli ----
 const app = createApp(db, { nikKey: KEY })
 const masuk = await app.request("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "superadmin", password: "super123" }) })
@@ -73,6 +76,7 @@ const cookie = masuk.headers.get("set-cookie")!.split(";")[0]
 const get = async (path: string) => (await app.request(path, { headers: { cookie } })).json() as Promise<any>
 const d = await get("/api/penerima/p-isi")
 assert.deepEqual([d.alamat, d.hp, d.hpWali, d.email, d.lahir, d.lat, d.lng], ["v1: Jalan Mawar 5", "081234500001", "081234500002", "lama@contoh.id", "1997-08-17", -8.65231, 116.53219])
+for (const path of ["/api/penerima/p-isi", "/api/penerima?jenis=pendukung"]) assert.ok(!JSON.stringify(await get(path)).includes("5203071708970001"), `NIK utuh bocor di ${path}`)
 assert.equal((await get("/api/kontak")).rows[0].hp, "081234500003")
 assert.equal((await get("/api/akun?q=admin")).rows.find((r: any) => r.username === "admin").hp, "081234500004")
 

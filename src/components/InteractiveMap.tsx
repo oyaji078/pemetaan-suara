@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import L, { type LatLng, type Map as LeafletMap } from "leaflet"
-import { LayerGroup, LayersControl, MapContainer, Popup, ScaleControl, TileLayer } from "react-leaflet"
+import { LayerGroup, LayersControl, MapContainer, Popup, ScaleControl, TileLayer, useMapEvents } from "react-leaflet"
 import "leaflet/dist/leaflet.css"
 import { fmt, levelLabel, statsFor, type RegionFeature } from "../data"
 import { RegionBoundaryLayer } from "./RegionBoundaryLayer"
@@ -39,7 +39,15 @@ type Props = {
   overlays?: ReactNode
 }
 
+const SATELIT = "Citra satelit (Esri)"
+
+function PetaDasar({ onChange }: { onChange: (satelit: boolean) => void }) {
+  useMapEvents({ baselayerchange: (e) => onChange(e.name === SATELIT) })
+  return null
+}
+
 export function InteractiveMap(props: Props) {
+  const [satelit, setSatelit] = useState(false)
   const { focus, popup } = props
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [legendOpen, setLegendOpen] = useState(() => window.innerWidth > 900)
@@ -81,6 +89,7 @@ export function InteractiveMap(props: Props) {
         zoomControl={false}
         className="leaflet-root"
       >
+        <PetaDasar onChange={setSatelit} />
         <LayersControl position="topright">
           <LayersControl.BaseLayer checked name="Peta jalan (OpenStreetMap)">
             <TileLayer
@@ -89,7 +98,7 @@ export function InteractiveMap(props: Props) {
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             />
           </LayersControl.BaseLayer>
-          <LayersControl.BaseLayer name="Citra satelit (Esri)">
+          <LayersControl.BaseLayer name={SATELIT}>
             <TileLayer
               url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
               maxZoom={19}
@@ -103,6 +112,7 @@ export function InteractiveMap(props: Props) {
                 container={props.container}
                 selectedCode={props.selectedCode}
                 dimmed={props.dimmed}
+                satelit={satelit}
                 onSelect={props.onSelect}
               />
             </LayerGroup>
@@ -110,7 +120,7 @@ export function InteractiveMap(props: Props) {
           {props.ringkas && (
             <LayersControl.Overlay checked name="Daerah dikunjungi">
               <LayerGroup>
-                <VisitedLayer features={props.features} ringkas={props.ringkas} />
+                <VisitedLayer features={props.features} ringkas={props.ringkas} satelit={satelit} />
               </LayerGroup>
             </LayersControl.Overlay>
           )}

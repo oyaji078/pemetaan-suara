@@ -84,6 +84,11 @@ export const BINS = [
 export const colorFor = (percent: number) => BINS.find((b) => percent < b.max)!.color
 export const NEUTRAL_COLOR = "#9aa8a0"
 export const SELECTED_COLOR = "#1f5f8b"
+// Warna garis per peta dasar: hijau/biru gelap hilang di citra satelit, jadi di sana kuning bertepi gelap.
+export const GARIS = {
+  jalan: { batas: "#6a1b9a", induk: "#38006b", dipilih: SELECTED_COLOR, kunjungan: "#0b7285" },
+  satelit: { batas: "#ffe500", induk: "#ffffff", dipilih: "#00e5ff", kunjungan: "#ff4fd8" },
+}
 
 export const fmt = (n: number) => n.toLocaleString("id-ID")
 

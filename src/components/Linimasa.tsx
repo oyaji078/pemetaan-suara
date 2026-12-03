@@ -4,7 +4,7 @@ import { GeoJSON, Marker, Polyline, Tooltip, useMap } from "react-leaflet"
 import { Icon } from "../Icon"
 import { api } from "../api"
 import type { Desa, RegionFeature } from "../data"
-import { fmt } from "../data"
+import { GARIS, fmt } from "../data"
 import type { Kunjungan, Ringkas } from "../../shared/kunjungan.ts"
 import { shiftDay, todayLocal } from "../admin/shared"
 
@@ -127,7 +127,7 @@ export function VisitLayer({ tl }: { tl: Timeline }) {
 }
 
 /** Garis tebal putus-putus di batas wilayah yang pernah dikunjungi; tidak menangkap klik, jadi pemilihan wilayah tetap normal. */
-export function VisitedLayer({ features, ringkas }: { features: RegionFeature[]; ringkas: Map<string, Ringkas> | null }) {
+export function VisitedLayer({ features, ringkas, satelit }: { features: RegionFeature[]; ringkas: Map<string, Ringkas> | null; satelit: boolean }) {
   const visited = useMemo(
     () =>
       !ringkas
@@ -142,9 +142,9 @@ export function VisitedLayer({ features, ringkas }: { features: RegionFeature[];
   if (!visited.length) return null
   return (
     <GeoJSON
-      key={visited.map((f) => f.properties.code).join()}
+      key={`${satelit}:${visited.map((f) => f.properties.code).join()}`}
       data={{ type: "FeatureCollection", features: visited } as never}
-      style={{ color: "#0b7285", weight: 4, fillOpacity: 0, dashArray: "2 7", lineCap: "round" }}
+      style={{ color: satelit ? GARIS.satelit.kunjungan : GARIS.jalan.kunjungan, weight: 4, fillOpacity: 0, dashArray: "2 7", lineCap: "round" }}
       interactive={false}
     />
   )
