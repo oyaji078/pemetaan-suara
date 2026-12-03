@@ -4,11 +4,12 @@ import { LayerGroup, LayersControl, MapContainer, Popup, ScaleControl, TileLayer
 import "leaflet/dist/leaflet.css"
 import { fmt, levelLabel, statsFor, type RegionFeature } from "../data"
 import { RegionBoundaryLayer } from "./RegionBoundaryLayer"
+import { useStore } from "../store"
 import { MapControls } from "./MapControls"
 import { VisitedLayer, sumRingkas } from "./Linimasa"
 import type { Ringkas } from "../../shared/kunjungan.ts"
 
-// Tampilan awal = batas Kecamatan Selong (START_PATH di App.tsx), supaya tile peta langsung
+// Tampilan awal = batas Kecamatan Selong (START_PATH di PetaApp.tsx), supaya tile peta langsung
 // diminta pada zoom akhir tanpa menunggu GeoJSON. Ubah bersamaan dengan START_PATH.
 const START_BOUNDS: L.LatLngBoundsExpression = [
   [-8.6889, 116.5071],
@@ -48,6 +49,7 @@ function PetaDasar({ onChange }: { onChange: (satelit: boolean) => void }) {
 
 export function InteractiveMap(props: Props) {
   const [satelit, setSatelit] = useState(false)
+  const { user } = useStore()
   const { focus, popup } = props
   const [map, setMap] = useState<LeafletMap | null>(null)
   const [legendOpen, setLegendOpen] = useState(() => window.innerWidth > 900)
@@ -154,7 +156,7 @@ export function InteractiveMap(props: Props) {
               )}
               {visit && (
                 <p>
-                  {visit.kunjungan ? `${visit.kunjungan} kunjungan, terakhir ${visit.terakhir}` : "Belum pernah dikunjungi"} · {visit.penerima} penerima
+                  {visit.kunjungan ? `${visit.kunjungan} kunjungan, terakhir ${visit.terakhir}` : "Belum pernah dikunjungi"}{user && ` · ${visit.penerima} penerima`}
                 </p>
               )}
             </div>

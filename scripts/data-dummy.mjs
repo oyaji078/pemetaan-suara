@@ -3,7 +3,8 @@
 //   node --env-file=server/dev.env scripts/data-dummy.mjs --hapus   (hapus semua yang dibuat skrip ini)
 // Penanda: catatan diawali "[CONTOH]", jabatan kontak berakhiran "(contoh)", akun berawalan "contoh.".
 // Semua orang di sini karangan; nomor urut NIK 9xxx.
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
+import { crc32, deflateSync } from "node:zlib"
 import { hashPassword } from "../server/auth.ts"
 import { migrate, openDb } from "../server/core/db.ts"
 import { nikCrypto } from "../server/core/nikcrypto.ts"
@@ -17,6 +18,8 @@ import { KunjunganService } from "../server/modul/kunjungan/service.ts"
 import { PenerimaRepo } from "../server/modul/penerima/repo.ts"
 import { PenerimaService } from "../server/modul/penerima/service.ts"
 import { FITUR } from "../shared/fitur.ts"
+import { BerkasRepo } from "../server/modul/berkas/repo.ts"
+import { BerkasService } from "../server/modul/berkas/service.ts"
 
 const url = process.env.DATABASE_URL ?? ""
 const nikKey = process.env.NIK_KEY ?? ""
@@ -118,6 +121,56 @@ for (let i = 0; i < 160; i++) await orang("pendukung", pilih(lain), sa)
 for (let i = 0; i < 70; i++) await orang("beasiswa", pilih(diSelong), korcam)
 for (let i = 0; i < 90; i++) await orang("beasiswa", pilih(lain), sa)
 
+// ---- RT/dusun (SLS) untuk relawan contoh, supaya warna tingkat RT kelihatan. Beberapa RT pertama lebih ramai agar warnanya beragam. ----
+const slsDari = new Map()
+const sls = (kode) => {
+  if (!slsDari.has(kode)) {
+    const f = new URL(`adm5/${kode}.geojson`, geo)
+    slsDari.set(kode, existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).features.map((x) => x.properties.code).sort().slice(0, 12) : [])
+  }
+  return slsDari.get(kode)
+}
+const tanpaSls = await db.all("SELECT id, desa FROM penerima WHERE catatan LIKE '[CONTOH]%' AND jenis = 'pendukung' AND sls = '' ORDER BY id")
+for (const [i, r] of tanpaSls.entries()) {
+  const pilihan = sls(r.desa)
+  if (pilihan.length) await db.run("UPDATE penerima SET sls = ? WHERE id = ?", [pilihan[Math.floor((((i * 37) % 100) / 100) ** 2 * pilihan.length)], r.id])
+}
+
+// ---- foto karangan (siluet) untuk dua dari tiga yang namanya boleh tampil, beserta persetujuan keduanya ----
+const siluet = (warna) => {
+  const [w, h] = [240, 300]
+  const raw = Buffer.alloc(h * (1 + w * 3)) // tiap baris diawali byte filter 0
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const orang = (x - 120) ** 2 + (y - 118) ** 2 < 56 ** 2 || ((x - 120) / 100) ** 2 + ((y - 300) / 108) ** 2 < 1
+      raw.set(orang ? warna.map((c) => Math.round(c * 0.35 + 255 * 0.65)) : warna, y * (1 + w * 3) + 1 + x * 3)
+    }
+  const potong = (jenis, isi) => {
+    const badan = Buffer.concat([Buffer.from(jenis), isi])
+    const out = Buffer.alloc(badan.length + 8)
+    out.writeUInt32BE(isi.length, 0)
+    badan.copy(out, 4)
+    out.writeUInt32BE(crc32(badan), badan.length + 4)
+    return out
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(w, 0)
+  ihdr.writeUInt32BE(h, 4)
+  ihdr.set([8, 2], 8) // 8 bit, RGB
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), potong("IHDR", ihdr), potong("IDAT", deflateSync(raw)), potong("IEND", Buffer.alloc(0))])
+}
+const WARNA = [[29, 105, 71], [58, 91, 160], [150, 84, 52], [112, 70, 130], [35, 110, 125]]
+const berkas = new BerkasService(new BerkasRepo(orm), kunci)
+const bolehNama = await db.all("SELECT id FROM penerima WHERE catatan LIKE '[CONTOH]%' AND jenis = 'beasiswa' AND setuju_publik <> '' AND deleted_at = '' ORDER BY id")
+for (const [i, r] of bolehNama.entries()) {
+  if (i % 3 === 2) continue // sebagian tetap tanpa foto, supaya bedanya kelihatan
+  if ((await db.all("SELECT id FROM berkas WHERE penerima_id = ? AND jenis = 'profil'", [r.id])).length) continue
+  const gambar = siluet(WARNA[i % WARNA.length])
+  const hasil = await berkas.unggah(sa, r.id, "profil", "contoh.png", gambar.length, async () => gambar)
+  if ("error" in hasil) console.log("foto dilewati:", hasil.error)
+  else await db.run("UPDATE penerima SET setuju_profil = ?, nominal = COALESCE(nominal, ?) WHERE id = ?", [new Date().toISOString(), 500_000 * (1 + (i % 4)), r.id])
+}
+
 // ---- kunjungan (sebagian hari berisi beberapa titik, supaya rutenya terlihat) dan kontak ----
 const titik = (kode) => {
   const f = JSON.parse(readFileSync(new URL(`adm4/${kode.slice(0, 9)}.geojson`, geo), "utf8")).features.find((x) => x.properties.code === kode)
@@ -146,6 +199,19 @@ if (!(await db.all("SELECT id FROM kunjungan WHERE catatan LIKE '[CONTOH]%' LIMI
     }
   }
 }
+
+// ---- rute hari ini: Linimasa punya titik terbaru walau data contoh dibuat berhari-hari lalu ----
+const hariIni = new Date().toLocaleDateString("sv-SE") // tanggal setempat, YYYY-MM-DD
+if (!(await db.all("SELECT id FROM kunjungan WHERE catatan LIKE '[CONTOH]%' AND tanggal = ? LIMIT 1", [hariIni])).length)
+  for (const [i, kode] of diSelong.slice(0, 4).entries()) {
+    const jam = 8 + i * 2
+    const r = await kunjungan.simpan(korcam, async () => ({
+      tanggal: hariIni, mulai: `${String(jam).padStart(2, "0")}:00`, selesai: `${String(jam + 1).padStart(2, "0")}:00`, ...titik(kode), desa: kode,
+      tujuan: "Silaturahmi", catatan: "[CONTOH] kunjungan karangan", kontak: null,
+    }))
+    if ("error" in r) console.log("kunjungan dilewati:", r.error)
+    else jumlahKunjungan++
+  }
 
 // Fitur baru dinyalakan supaya bisa dilihat (bawaannya mati; matikan lagi di menu Fitur).
 for (const f of FITUR.filter((f) => !f.bawaan && f.kode !== "hapus_otomatis")) await fitur.ubah(sa, f.kode, true) // jangan pernah menyalakan penghapusan permanen

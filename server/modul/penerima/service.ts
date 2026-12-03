@@ -24,7 +24,7 @@ const MAX: Record<string, [number, string]> = {
 // Kolom yang dicatat di riwayat: [field, nama di riwayat, sensitif]. Yang sensitif hanya dicatat "diubah", tanpa nilainya.
 const RIWAYAT: [keyof BarisPenerima, string, boolean][] = [
   ...(["nama", "rt", "rw", "dusun", "desa", "sekolah", "jenjang", "kelas", "program", "tahun", "status", "wali", "catatan", "tempat", "nisn", "jurusan", "nominal", "mulai", "selesai", "alasan", "hubungan"] as const).map((k): [keyof BarisPenerima, string, boolean] => [k, k, false]),
-  ["kerjaWali", "kerja_wali", false], ["setujuPublik", "setuju_publik", false], ["setujuData", "setuju_data", false], ["sls", "sls", true], ["kondisi", "kondisi", false], ["alamat", "alamat", true], ["lat", "lat", true], ["lng", "lng", true], ["hp", "hp", true], ["hpWali", "hp_wali", true], ["email", "email", true], ["kkMask", "kk", true], ["nikMask", "nik", true],
+  ["kerjaWali", "kerja_wali", false], ["setujuPublik", "setuju_publik", false], ["setujuProfil", "setuju_profil", false], ["setujuData", "setuju_data", false], ["sls", "sls", true], ["kondisi", "kondisi", false], ["alamat", "alamat", true], ["lat", "lat", true], ["lng", "lng", true], ["hp", "hp", true], ["hpWali", "hp_wali", true], ["email", "email", true], ["kkMask", "kk", true], ["nikMask", "nik", true],
 ]
 
 /** Galat Drizzle membungkus galat MySQL di `cause`. */
@@ -43,7 +43,7 @@ const toPenerima = (r: BarisDenganFoto, me: User): Penerima => {
   const lihatHp = can(me, "nik.buka") // peran tanpa hak ini hanya melihat nomor tersamar
   return {
     id: r.id, nik: r.nikMask, nama: r.nama, jk: r.jk as Penerima["jk"], lahir: r.tglLahir, alamat: r.alamat, rt: r.rt, rw: r.rw,
-    desa: r.desa, sls: r.sls, setujuPublik: !!r.setujuPublik, setujuData: r.setujuData, kec: r.kec, kab: r.kab, sekolah: r.sekolah, jenjang: r.jenjang, kelas: r.kelas, program: r.program,
+    desa: r.desa, sls: r.sls, setujuPublik: !!r.setujuPublik, setujuProfil: !!r.setujuProfil, setujuData: r.setujuData, kec: r.kec, kab: r.kab, sekolah: r.sekolah, jenjang: r.jenjang, kelas: r.kelas, program: r.program,
     tahun: r.tahun, status: r.status as Penerima["status"], hp: lihatHp ? r.hp : maskHp(r.hp), wali: r.wali, sosmed: JSON.parse(r.sosmed), catatan: r.catatan,
     sumber: r.sumber as Penerima["sumber"], verifikasi: "ok", oleh: r.dibuatNama, diubah: r.updatedAt, luar: !inScope(me, r.desa), jenis,
     kk: r.kkMask, tempat: r.tempat, dusun: r.dusun, email: lihatHp ? r.email : "", nisn: r.nisn, jurusan: r.jurusan,
@@ -133,7 +133,7 @@ export class PenerimaService {
     }
     return {
       v: {
-        info, jenis, setuju: b.setujuPublik === undefined ? undefined : jenis === "beasiswa" && b.setujuPublik === true, setujuData: b.setujuData === undefined ? undefined : jenis === "pendukung" && b.setujuData === true, nama: t("nama"), alamat: t("alamat"), rt: t("rt"), rw: t("rw"), desa: t("desa"), sls: t("sls"), sekolah: t("sekolah"),
+        info, jenis, setuju: b.setujuPublik === undefined ? undefined : jenis === "beasiswa" && b.setujuPublik === true, profil: b.setujuProfil === undefined ? undefined : jenis === "beasiswa" && b.setujuProfil === true, setujuData: b.setujuData === undefined ? undefined : jenis === "pendukung" && b.setujuData === true, nama: t("nama"), alamat: t("alamat"), rt: t("rt"), rw: t("rw"), desa: t("desa"), sls: t("sls"), sekolah: t("sekolah"),
         jenjang: t("jenjang"), kelas: t("kelas"), program: t("program"), tahun, status, hp: hp.hp, wali: t("wali"), sosmed, catatan: t("catatan"),
         tempat: t("tempat"), dusun: t("dusun"), email: t("email"), nisn: t("nisn"), jurusan: t("jurusan"), nominal, mulai: mulai.tgl, selesai: selesai.tgl,
         alasan: t("alasan"), hubungan: t("hubungan"), hpWali: hpWali.hp, kerjaWali: t("kerjaWali"), kondisi, geo, kk,
@@ -193,8 +193,11 @@ export class PenerimaService {
       lat: r.geo ? r.geo[0] : null, lng: r.geo ? r.geo[1] : null,
       // Tidak dikirim (mis. impor, klien lama) = tidak diubah. Waktu persetujuan pertama dipertahankan.
       setujuPublik: r.setuju === undefined ? (old?.setujuPublik ?? "") : r.setuju ? old?.setujuPublik || new Date().toISOString() : "",
+      setujuProfil: "",
       setujuData: r.setujuData === undefined ? (old?.setujuData ?? "") : r.setujuData ? old?.setujuData || new Date().toISOString() : "",
     }
+    // Foto dan rincian tidak pernah tampil tanpa nama: mencabut persetujuan nama ikut mencabut yang ini.
+    isi.setujuProfil = !isi.setujuPublik ? "" : r.profil === undefined ? (old?.setujuProfil ?? "") : r.profil ? old?.setujuProfil || new Date().toISOString() : ""
     const lengkap = lengkapOf(isi, r.jenis).persen
     const vid = id ?? newId("p")
     try {
@@ -396,8 +399,15 @@ export class PenerimaService {
     return { total: rows.length, tingkat, perWilayah, perUmur, jk, perHari }
   }
 
-  async orangPerDesa(me: User) {
-    return Object.fromEntries((await this.repo.orangPerDesa(me)).map((r) => [r.desa, r.n]))
+  /** Hitungan relawan per desa, dan per SLS untuk yang SLS-nya diisi. */
+  async orangPerWilayah(me: User | null) {
+    const orang: Record<string, number> = {}
+    const sls: Record<string, number> = {}
+    for (const r of await this.repo.orangPerWilayah(me)) {
+      orang[r.desa] = (orang[r.desa] ?? 0) + r.n
+      if (r.sls) sls[r.sls] = (sls[r.sls] ?? 0) + r.n
+    }
+    return { orang, sls }
   }
 
   // ---- templat pemetaan kolom Excel: milik pembuatnya saja ----

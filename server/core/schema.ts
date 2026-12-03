@@ -15,6 +15,13 @@ const longBlob = customType<{ data: Buffer; driverData: Buffer }>({
   dataType: () => "longblob",
 })
 
+export const tampilan = mysqlTable("tampilan", {
+  kunci: varchar("kunci", { length: 30 }).primaryKey(),
+  mime: varchar("mime", { length: 40 }).notNull(),
+  data: longBlob("data").notNull(),
+  diubah: varchar("diubah", { length: 30 }).notNull(),
+})
+
 export const users = mysqlTable("users", {
   id: varchar("id", { length: 40 }).primaryKey(),
   nama: varchar("nama", { length: 120 }).notNull(),
@@ -53,6 +60,7 @@ export const penerima = mysqlTable("penerima", {
   nikEnc: text("nik_enc").notNull(),
   nikAsli: varchar("nik_asli", { length: 16 }).notNull().default(""), // terbaca di database (jaga-jaga kunci hilang); dibuang saat baris dibaca
   setujuPublik: varchar("setuju_publik", { length: 30 }).notNull().default(""),
+  setujuProfil: varchar("setuju_profil", { length: 30 }).notNull().default(""),
   setujuData: varchar("setuju_data", { length: 30 }).notNull().default(""),
   miripOk: char("mirip_ok", { length: 64 }).notNull().default(""), // kelompok mirip yang sudah dinyatakan bukan ganda
   nikHash: char("nik_hash", { length: 64 }).notNull().unique(),

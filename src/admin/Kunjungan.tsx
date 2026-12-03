@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import { CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet"
+import "leaflet/dist/leaflet.css"
 import { Icon } from "../Icon"
 import { api } from "../api"
 import { fmt, useDesaIndex, type Desa } from "../data"

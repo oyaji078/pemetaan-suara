@@ -1,0 +1,33 @@
+// Satu sumber warna, sudut, dan titik putus untuk peta dan halaman publik.
+$hijau: #1d6947;
+$hijau-tua: #0f4c34;
+$emas: #f4c542;
+$tinta: #18231f;
+$tinta-2: #55665c;
+$garis: #e0e5e2;
+$garis-2: #b9c8bf;
+$latar: #f2f4f3;
+$permukaan: #fff;
+$fokus: #b8860b;
+
+$sudut: 10px;
+$sudut-kecil: 8px;
+$tinggi-bilah: 56px;
+
+$lg: 900px; // sampai lebar ini: ponsel/tablet
+$xl: 1700px;
+
+@mixin fokus($jarak: 2px) {
+  outline: 2px solid $fokus;
+  outline-offset: $jarak;
+}
+
+// Pola lengkung sebagai topeng: warnanya bebas, berkasnya satu (public/images/pola-lengkung.svg).
+@mixin pola($warna, $ubin: 120px) {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: $warna;
+  mask: url("/images/pola-lengkung.svg") 0 0 / #{$ubin} #{$ubin};
+  pointer-events: none;
+}

@@ -1,0 +1,174 @@
+// Rangka bersama peta dan halaman beasiswa: jarak tepi halaman dan bilah atas. Ubah di sini, keduanya ikut.
+@use "token" as *;
+
+:root {
+  --tepi: 24px; // jarak kiri-kanan halaman
+  --atas: 16px;
+  --bawah: 24px;
+  --celah: 12px; // jarak antarblok
+}
+@media (max-width: $lg) {
+  :root { --tepi: 8px; --atas: 8px; --bawah: 8px; --celah: 8px; }
+}
+@media (min-width: $xl) {
+  :root { --tepi: 44px; --atas: 20px; --bawah: 32px; }
+}
+
+// Ruang scrollbar selalu disediakan: halaman tidak bergeser saat dialog dibuka atau isinya memendek.
+html { scrollbar-gutter: stable; }
+html:has(.ad-login) { scrollbar-gutter: auto; } // latarnya gelap penuh: jalur kosong akan terlihat sebagai garis terang
+
+// ---------- Bilah atas ----------
+.topbar {
+  position: relative;
+  z-index: 30;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 2400px;
+  height: $tinggi-bilah;
+  margin: 0 auto;
+  padding: 0 8px 0 16px;
+  background: $permukaan;
+  border: 1px solid $garis;
+  border-radius: $sudut;
+  box-shadow: 0 1px 2px rgba(16, 28, 22, .06);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  letter-spacing: -.3px;
+  color: $tinta;
+  text-decoration: none;
+  white-space: nowrap;
+  &:focus-visible { @include fokus; }
+}
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: $sudut-kecil;
+  color: #16323a;
+  background: linear-gradient(145deg, #f4d776, #c89422);
+}
+.brand-dot { margin-left: 1px; color: #9a7218; }
+
+.topbar-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+  padding-left: 16px;
+  border-left: 1px solid $garis;
+  color: $tinta-2;
+  div { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+  span { font-size: 11px; }
+  strong { overflow: hidden; font-size: 13px; font-weight: 400; color: $tinta; white-space: nowrap; text-overflow: ellipsis; }
+}
+
+// Menu utama: teks setinggi bilah, halaman aktif ditandai garis di dasar bilah.
+.tab-utama {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+  gap: 4px;
+  margin-left: auto;
+
+  a {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 44px;
+    padding: 0 12px;
+    font-size: 13px;
+    color: $tinta-2;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color .12s;
+
+    // bidang sorot kecil di dalam bilah, bukan tombol penuh
+    &::before { content: ""; position: absolute; z-index: -1; inset: 9px 0; border-radius: $sudut-kecil; transition: background-color .12s; }
+    &::after { content: ""; position: absolute; right: 12px; bottom: -1px; left: 12px; height: 2px; }
+
+    &:hover { color: $tinta; &::before { background: #f0f3f1; } }
+    &:active::before { background: #e6ebe8; }
+    &[aria-current="page"] {
+      color: $tinta;
+      &::after { background: $hijau; }
+      svg { color: $hijau; }
+    }
+    &:focus-visible { outline: none; &::before { @include fokus(0); } }
+  }
+  em { font-style: normal; }
+}
+
+.topbar > .login-link { margin-left: auto; }
+.topbar > .tab-utama + .login-link { margin-left: 0; }
+.login-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: $sudut-kecil;
+  background: $hijau;
+  color: #fff;
+  font-size: 13px;
+  text-decoration: none;
+  transition: background-color .12s;
+  &:hover { background: #17573a; }
+  &:active { background: $hijau-tua; }
+  &:focus-visible { @include fokus; }
+}
+
+.mobile-menu { display: none; }
+
+@media (max-width: $lg) {
+  .topbar { gap: 8px; padding: 0 6px 0 4px; }
+  .topbar > .brand:first-child { margin-left: 8px; }
+  .mobile-menu { display: grid; flex: none; place-items: center; width: 44px; height: 44px; color: #3f5047; }
+  .topbar-location { display: none; }
+  .brand { font-size: 18px; }
+  .login-link { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .brand { gap: 0; }
+  .brand > span:last-child { display: none; }
+  .tab-utama {
+    gap: 2px;
+    a { gap: 4px; padding: 0 8px; &::after { right: 8px; left: 8px; } }
+    em { display: none; }
+    span { text-transform: capitalize; }
+  }
+  .login-link { padding: 0 12px; }
+}
+@media (max-width: 400px) {
+  .tab-utama { svg { display: none; } a { font-size: 12px; } }
+  .login-link { padding: 0 8px; font-size: 12px; svg { display: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab-utama a, .tab-utama a::before, .login-link { transition: none; }
+}
+
+// ---------- Rangka peta ----------
+.app-shell { padding: var(--atas) var(--tepi) var(--bawah); }
+.app-shell .intro { padding: var(--celah) 0; }
+// layar − bilah atas − ringkasan (48) − jarak
+.app-shell .workspace { height: max(560px, calc(100dvh - var(--atas) - var(--bawah) - #{$tinggi-bilah} - 48px - 2 * var(--celah))); }
+@media (max-width: $lg) {
+  .app-shell { gap: var(--celah); }
+  .app-shell .intro { padding: 0; }
+  .app-shell .workspace { height: auto; }
+}

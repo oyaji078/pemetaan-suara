@@ -242,6 +242,20 @@ export const STEPS: Step[] = [
       for (const c of ["setuju_data VARCHAR(30) NOT NULL DEFAULT ''", "mirip_ok CHAR(64) NOT NULL DEFAULT ''"]) await addCol(db, "penerima", c)
     },
   },
+  {
+    // Persetujuan terpisah untuk foto dan rincian beasiswa di halaman publik; persetujuan nama saja tidak mencakupnya.
+    v: 17,
+    run: async (db) => {
+      await addCol(db, "penerima", "setuju_profil VARCHAR(30) NOT NULL DEFAULT ''")
+    },
+  },
+  {
+    // Gambar tampilan yang diunggah Superadmin (latar header halaman beasiswa). Bukan data pribadi, jadi tidak disandikan.
+    v: 18,
+    run: async (db) => {
+      await db.run("CREATE TABLE IF NOT EXISTS tampilan (kunci VARCHAR(30) PRIMARY KEY, mime VARCHAR(40) NOT NULL, data LONGBLOB NOT NULL, diubah VARCHAR(30) NOT NULL)")
+    },
+  },
 ]
 
 /** `nikKey` diperlukan oleh langkah penyandian. `sampai`: berhenti di versi itu (dipakai pemindah data sebelum menyalin baris lama). */

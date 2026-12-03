@@ -309,7 +309,7 @@ export function DetailPenerima({ user, p, place, onClose, onEdit, onDelete }: { 
       {beasiswa && (
         <>
           <Rincian judul="Sekolah dan beasiswa" items={[
-            ["Sekolah", p.sekolah], ["NISN / NIM", p.nisn], ["Jurusan", p.jurusan], ["Halaman publik", p.setujuPublik ? "Nama boleh ditampilkan" : "Nama tidak ditampilkan"], ["Jenjang / kelas", [p.jenjang, p.kelas].filter(Boolean).join(" ")], ["Program", p.program], ["Tahun", p.tahun ?? ""],
+            ["Sekolah", p.sekolah], ["NISN / NIM", p.nisn], ["Jurusan", p.jurusan], ["Halaman publik", !p.setujuPublik ? "Nama tidak ditampilkan" : p.setujuProfil ? "Nama, foto, dan rincian boleh ditampilkan" : "Nama boleh ditampilkan, tanpa foto"], ["Jenjang / kelas", [p.jenjang, p.kelas].filter(Boolean).join(" ")], ["Program", p.program], ["Tahun", p.tahun ?? ""],
             ["Nominal", p.nominal != null ? `Rp ${p.nominal.toLocaleString("id-ID")}` : ""], ["Periode", p.mulai || p.selesai ? `${tglID(p.mulai) || "?"} s.d. ${tglID(p.selesai) || "?"}` : ""],
             ["Status", STATUS_LABEL[p.status] + (p.alasan ? ` (${p.alasan})` : "")],
           ]} />

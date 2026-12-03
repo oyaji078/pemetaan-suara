@@ -120,9 +120,10 @@ export class PenerimaRepo {
     return rows.map((r) => ({ ...r, tglLahir: this.kunci.buka(r.tglLahir) }))
   }
   /** Hitungan pendukung/relawan sah per desa (warna peta). */
-  orangPerDesa(me: User) {
-    return this.orm.select({ desa: penerima.desa, n: count() }).from(penerima)
-      .where(and(dalamWilayah(me, penerima.desa), eq(penerima.verifikasi, "ok"), eq(penerima.deletedAt, ""), ne(penerima.jenis, "beasiswa"))).groupBy(penerima.desa)
+  /** `me` kosong = pengunjung peta (fitur publik_peta): seluruh wilayah. Yang keluar hanya hitungan. */
+  orangPerWilayah(me: User | null) {
+    return this.orm.select({ desa: penerima.desa, sls: penerima.sls, n: count() }).from(penerima)
+      .where(and(me ? dalamWilayah(me, penerima.desa) : undefined, eq(penerima.verifikasi, "ok"), eq(penerima.deletedAt, ""), ne(penerima.jenis, "beasiswa"))).groupBy(penerima.desa, penerima.sls)
   }
   sekolah(me: User, q: string) {
     return this.orm.select({ sekolah: penerima.sekolah }).from(penerima)

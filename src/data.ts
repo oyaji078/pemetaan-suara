@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { Feature, FeatureCollection, Geometry } from "geojson"
 import { getState } from "./store.ts"
+import { labelPoint } from "../shared/geo.ts"
 
 export type Level = 1 | 2 | 3 | 4 | 5 
 export type RegionProps = {
@@ -26,22 +27,23 @@ export const levelLabel = (r: RegionProps) => LEVEL_NAMES[r.level]
 
 // ---------------------------------------------------------------------------
 // STATISTIK dari register pendukung (server menghitung per desa; lihat store.ts `orang`).
-// Hanya tingkat desa/kelurahan yang disimpan; tingkat di atasnya selalu dihitung dari sini (tanpa penjumlahan ganda).
-// Kunci = kode BPS desa/kelurahan. Hanya data yang sudah masuk dan dalam wilayah pengguna yang tampil.
+// Desa ke atas dihitung dari hitungan per desa (tanpa penjumlahan ganda); SLS (RT/dusun) dari hitungan per SLS,
+// yang hanya memuat relawan yang SLS-nya diisi. Server menentukan siapa boleh melihat apa.
 // ---------------------------------------------------------------------------
-const PARENT_LEN: Record<number, number> = { 6: 4, 9: 6, 12: 9 } // panjang kode induk menurut panjang kode wilayah
+const PARENT_LEN: Record<number, number> = { 6: 4, 9: 6, 12: 9, 16: 12 } // panjang kode induk menurut panjang kode wilayah
 
 let maxCache = { rev: -1, byKey: new Map<string, number>() }
+const hitunganUntuk = (code: string) => (code.length > 12 ? getState().sls : getState().orang)
 /** Total terbesar di antara wilayah setingkat (kode sama panjang) di bawah induk yang sama. */
 function topSibling(code: string): number {
-  const { orang, rev } = getState()
+  const { rev } = getState()
   if (maxCache.rev !== rev) maxCache = { rev, byKey: new Map() }
   const parent = PARENT_LEN[code.length] === undefined ? "" : code.slice(0, PARENT_LEN[code.length])
   const key = `${code.length}|${parent}`
   let top = maxCache.byKey.get(key)
   if (top === undefined) {
     const sums = new Map<string, number>()
-    for (const [village, o] of Object.entries(orang))
+    for (const [village, o] of Object.entries(hitunganUntuk(code)))
       if (village.startsWith(parent)) sums.set(village.slice(0, code.length), (sums.get(village.slice(0, code.length)) ?? 0) + o)
     top = Math.max(0, ...sums.values())
     maxCache.byKey.set(key, top)
@@ -53,7 +55,7 @@ function topSibling(code: string): number {
 export function statsFor(code: string): Stat | null {
   let total = 0
   let count = 0
-  for (const [village, o] of Object.entries(getState().orang)) {
+  for (const [village, o] of Object.entries(hitunganUntuk(code))) {
     if (!village.startsWith(code)) continue
     total += o
     count++
@@ -160,6 +162,23 @@ export async function resolvePath(codes: string[]) {
     path.push(hit)
   }
   return path
+}
+
+// ---------------------------------------------------------------------------
+// TITIK DESA: untuk linimasa pengunjung, yang tidak pernah menerima titik lokasi kunjungan.
+export async function pusatDesa(codes: string[]) {
+  const dicari = new Set(codes)
+  const hasil = new Map<string, [number, number]>() // [lat, lng]
+  await Promise.all(
+    [...new Set(codes.map((c) => c.slice(0, 9)))].map(async (kec) => {
+      for (const f of (await fetchGeo(`adm4/${kec}.geojson`)) ?? [])
+        if (dicari.has(f.properties.code)) {
+          const [lng, lat] = labelPoint(f.geometry as Parameters<typeof labelPoint>[0]) // batas desa selalu (Multi)Polygon
+          hasil.set(f.properties.code, [lat, lng])
+        }
+    }),
+  )
+  return hasil
 }
 
 // ---------------------------------------------------------------------------

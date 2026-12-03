@@ -34,6 +34,13 @@ assert.equal(statusOf(34), "prioritas")
 assert.equal(statusOf(35), "potensial")
 assert.equal(statusOf(50), "kuat")
 
+// SLS: warna dibandingkan dengan SLS lain di desa yang sama, dan tidak menambah hitungan desa
+hydrate({ ID5203070009: 10 }, { ID52030700090001: 6, ID52030700090002: 3 })
+assert.deepEqual(statsFor("ID52030700090001"), { total: 6, count: 1, percent: 100 })
+assert.deepEqual(statsFor("ID52030700090002"), { total: 3, count: 1, percent: 50 })
+assert.equal(statsFor("ID52030700090003"), null)
+assert.equal(statsFor("ID5203070009")?.total, 10)
+
 hydrate({}) // tanpa data sama sekali
 assert.equal(statsFor(""), null)
 

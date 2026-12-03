@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { api } from "../api"
+import { kompres } from "./berkas"
 import { fmt, loadDesaIndex } from "../data"
 
 type Program = { id: string; nama: string; tahun: number | null; nominal: number | null; kuota: number | null; aktif: boolean }
@@ -17,6 +18,56 @@ function useGeoStatus() {
     }).catch(() => setSt(null))
   }, [])
   return st
+}
+
+/** Gambar latar header halaman beasiswa publik. Tanpa gambar, dipakai pola lengkung bawaan. */
+function LatarBeasiswa() {
+  const [diubah, setDiubah] = useState<string | null>(null)
+  const [pesan, setPesan] = useState<{ galat?: boolean; teks: string } | null>(null)
+  const [sibuk, setSibuk] = useState(false)
+  const muat = useCallback(() => api<{ diubah: string }>("GET", "/api/tampilan/latar").then(({ data }) => setDiubah(data.diubah ?? "")), [])
+  useEffect(() => void muat(), [muat])
+  const kirim = async (metode: "PUT" | "DELETE", file?: File) => {
+    setSibuk(true)
+    setPesan(null)
+    try {
+      let gambar = ""
+      if (file) {
+        const blob = await kompres(file, "ktp") // sisi terpanjang 1280 px, di bawah 900 KB
+        gambar = await new Promise<string>((ok, gagal) => {
+          const r = new FileReader()
+          r.onload = () => ok(String(r.result).split(",")[1])
+          r.onerror = () => gagal(new Error("Gambar tidak bisa dibaca."))
+          r.readAsDataURL(blob)
+        })
+      }
+      const { data } = await api(metode, "/api/tampilan/latar", { gambar })
+      if (data.error) setPesan({ galat: true, teks: data.error })
+      else (setPesan({ teks: file ? "Gambar latar dipasang." : "Kembali ke latar bawaan." }), await muat())
+    } catch (e) {
+      setPesan({ galat: true, teks: e instanceof Error ? e.message : "Gambar tidak bisa dipakai." })
+    }
+    setSibuk(false)
+  }
+  return (
+    <section className="ad-card">
+      <h2>Gambar latar halaman beasiswa</h2>
+      <p className="ad-muted">Tampil di belakang judul halaman publik. Pilih gambar melebar. Siapa pun bisa melihatnya, jadi jangan pakai foto orang tanpa persetujuan.</p>
+      {diubah ? (
+        <img src={`/api/publik/latar?v=${encodeURIComponent(diubah)}`} alt="Gambar latar yang sedang dipakai" style={{ width: "100%", maxWidth: 560, aspectRatio: "16 / 6", objectFit: "cover", borderRadius: 8 }} />
+      ) : (
+        <p>{diubah === null ? "Memuat…" : "Sedang memakai latar bawaan (pola lengkung)."}</p>
+      )}
+      <div className="ad-actions">
+        <label style={{ display: "grid", gap: 6 }}>
+          Pilih gambar (JPG, PNG, WebP)
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={sibuk} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) kirim("PUT", f) }} />
+        </label>
+        {diubah && <button className="ad-secondary" disabled={sibuk} onClick={() => kirim("DELETE")}>Pakai latar bawaan</button>}
+      </div>
+      {pesan && <p className={pesan.galat ? "ad-error" : "ad-info"} role="status">{pesan.teks}</p>}
+    </section>
+  )
 }
 
 /** Pengaturan global (Superadmin). Sekarang: master program beasiswa, yang dipakai sebagai pilihan di form penerima (tahun dan nominal terisi otomatis). */
@@ -71,6 +122,8 @@ export default function Pengaturan() {
           </div>
         </form>
       )}
+
+      <LatarBeasiswa />
 
       <section className="ad-card">
         <h2>Data peta</h2>

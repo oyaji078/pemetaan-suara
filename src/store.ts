@@ -9,12 +9,12 @@ import type { User } from "../shared/perm.ts"
 export { ALL_IZIN, IZIN_LABEL, ROLES, ROLE_LABEL, can, canManage, grantable, inScope, levelOf, rolesCreatableBy, scopeOk } from "../shared/perm.ts"
 export type { Izin, Role, User } from "../shared/perm.ts"
 
-/** Jumlah pendukung sah per desa (hanya untuk yang sudah masuk, dalam wilayahnya). */
+/** Jumlah relawan sah per desa atau per SLS. Yang masuk: dalam wilayahnya; pengunjung: hanya bila fitur `publik_peta` menyala. */
 export type Orang = Record<string, number>
 /** Fitur yang sedang menyala (diatur Superadmin). Server yang menegakkan; ini hanya untuk menyembunyikan tombol. */
-type State = { user: User | null; orang: Orang; fitur: Record<string, boolean>; rev: number; ready: boolean }
+type State = { user: User | null; orang: Orang; sls: Orang; fitur: Record<string, boolean>; rev: number; ready: boolean }
 
-let state: State = { user: null, orang: {}, fitur: {}, rev: 0, ready: false }
+let state: State = { user: null, orang: {}, sls: {}, fitur: {}, rev: 0, ready: false }
 const listeners = new Set<() => void>()
 
 function commit(next: Partial<State>) {
@@ -38,13 +38,13 @@ export async function refresh() {
     if (text === last && state.ready) return
     last = text
     const b = JSON.parse(text)
-    commit({ user: b.user, orang: b.orang ?? {}, fitur: b.fitur ?? {}, ready: true })
+    commit({ user: b.user, orang: b.orang ?? {}, sls: b.sls ?? {}, fitur: b.fitur ?? {}, ready: true })
   } catch {
     commit({ ready: true }) // server tak terjangkau: tampilkan yang ada
   }
 }
 /** Untuk uji tanpa server. */
-export const hydrate = (orang: Orang) => commit({ orang, ready: true })
+export const hydrate = (orang: Orang, sls: Orang = {}) => commit({ orang, sls, ready: true })
 
 if (typeof window !== "undefined") {
   refresh()

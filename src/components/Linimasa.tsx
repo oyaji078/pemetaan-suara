@@ -4,24 +4,44 @@ import { GeoJSON, Marker, Polyline, Tooltip, useMap } from "react-leaflet"
 import { Icon } from "../Icon"
 import { api } from "../api"
 import type { Desa, RegionFeature } from "../data"
-import { GARIS, fmt } from "../data"
+import { GARIS, fmt, pusatDesa } from "../data"
 import type { Kunjungan, Ringkas } from "../../shared/kunjungan.ts"
 import { shiftDay, todayLocal } from "../admin/shared"
 
 // ---------------------------------------------------------------------------
 // Data: ringkasan per desa (lapisan "daerah dikunjungi", kartu wilayah) dan kunjungan per rentang (linimasa).
-// Hanya untuk yang sudah masuk; server membatasi sesuai wilayah pengguna.
+// Yang sudah masuk: rincian dalam wilayahnya. Pengunjung (`publik`): hanya jumlah per tanggal per desa.
 // ---------------------------------------------------------------------------
-export function useRingkas(enabled: boolean) {
+type Hari = { tanggal: string; desa: string; n: number }
+const kunjunganPublik = async () => (await api<{ rows: Hari[] }>("GET", "/api/publik/kunjungan")).data
+
+/** Satu titik di linimasa. `jumlah` hanya ada pada titik pengunjung (satu titik = satu desa pada satu tanggal). */
+type Titik = Pick<Kunjungan, "id" | "tanggal" | "mulai" | "selesai" | "lat" | "lng" | "desa" | "kontak"> & { tujuan: string; jumlah?: number }
+const banyak = (p: Titik) => p.jumlah ?? 1
+const jumlahkan = (rows: Titik[]) => rows.reduce((n, p) => n + banyak(p), 0)
+
+export function useRingkas(enabled: boolean, publik = false) {
   const [rows, setRows] = useState<Map<string, Ringkas> | null>(null)
   useEffect(() => {
     if (!enabled) return setRows(null)
     let live = true
-    api<{ rows: Ringkas[] }>("GET", "/api/ringkas/desa").then(({ data }) => live && !data.error && setRows(new Map(data.rows.map((r) => [r.desa, r]))))
+    if (publik)
+      kunjunganPublik().then(({ rows }) => {
+        if (!live || !rows) return
+        const m = new Map<string, Ringkas>()
+        for (const r of rows) {
+          const x = m.get(r.desa) ?? { desa: r.desa, kunjungan: 0, terakhir: "", penerima: 0, kontak: 0 }
+          x.kunjungan += r.n
+          if (r.tanggal > x.terakhir) x.terakhir = r.tanggal
+          m.set(r.desa, x)
+        }
+        setRows(m)
+      })
+    else api<{ rows: Ringkas[] }>("GET", "/api/ringkas/desa").then(({ data }) => live && !data.error && setRows(new Map(data.rows.map((r) => [r.desa, r]))))
     return () => {
       live = false
     }
-  }, [enabled])
+  }, [enabled, publik])
   return rows
 }
 
@@ -38,10 +58,10 @@ export function sumRingkas(m: Map<string, Ringkas>, code: string) {
   return t
 }
 
-export function useTimeline(enabled: boolean) {
+export function useTimeline(enabled: boolean, publik = false) {
   const [dari, setDari] = useState("2020-01-01") // bawaan: semua yang pernah tercatat (batas terawal di server)
   const [sampai, setSampai] = useState(todayLocal)
-  const [rows, setRows] = useState<Kunjungan[]>([])
+  const [rows, setRows] = useState<Titik[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [day, setDay] = useState("semua") // "semua" = seluruh rentang; selain itu satu tanggal
@@ -52,6 +72,21 @@ export function useTimeline(enabled: boolean) {
     if (!enabled) return
     let live = true
     setLoading(true)
+    if (publik) {
+      kunjunganPublik().then(async (data) => {
+        const dalam = (data.rows ?? []).filter((r) => r.tanggal >= dari && r.tanggal <= sampai)
+        const pusat = await pusatDesa(dalam.map((r) => r.desa))
+        if (!live) return
+        const titik = dalam.flatMap((r) => {
+          const p = pusat.get(r.desa)
+          return p ? [{ id: `${r.tanggal}-${r.desa}`, tanggal: r.tanggal, mulai: "", selesai: "", lat: p[0], lng: p[1], desa: r.desa, kontak: null, tujuan: "", jumlah: r.n }] : []
+        })
+        ;(setError(data.error ?? null), setTotal(titik.length), setRows(titik), setActive(null), setLoading(false))
+      })
+      return () => {
+        live = false
+      }
+    }
     api<{ rows: Kunjungan[]; total: number }>("GET", `/api/kunjungan?dari=${dari}&sampai=${sampai}&limit=500`).then(({ data }) => {
       if (!live) return
       if (data.error) setError(data.error)
@@ -62,16 +97,16 @@ export function useTimeline(enabled: boolean) {
     return () => {
       live = false
     }
-  }, [enabled, dari, sampai])
+  }, [enabled, publik, dari, sampai])
 
   const days = useMemo(() => {
     const m = new Map<string, number>()
-    for (const r of rows) m.set(r.tanggal, (m.get(r.tanggal) ?? 0) + 1)
+    for (const r of rows) m.set(r.tanggal, (m.get(r.tanggal) ?? 0) + banyak(r))
     return [...m].map(([tanggal, n]) => ({ tanggal, n })).sort((a, b) => b.tanggal.localeCompare(a.tanggal))
   }, [rows])
   const selected = day === "semua" || days.some((d) => d.tanggal === day) ? day : "semua"
   const visible = useMemo(() => rows.filter((r) => selected === "semua" || r.tanggal === selected), [rows, selected])
-  return { dari, setDari, sampai, setSampai, rows, total, loading, error, days, day: selected, setDay, visible, active, setActive }
+  return { publik, dari, setDari, sampai, setSampai, rows, total, loading, error, days, day: selected, setDay, visible, active, setActive }
 }
 export type Timeline = ReturnType<typeof useTimeline>
 
@@ -104,7 +139,7 @@ export function VisitLayer({ tl }: { tl: Timeline }) {
   }, [tl.active, map])
 
   const byDay = useMemo(() => {
-    const m = new Map<string, Kunjungan[]>()
+    const m = new Map<string, Titik[]>()
     for (const p of pts) m.set(p.tanggal, [...(m.get(p.tanggal) ?? []), p])
     return [...m.values()]
   }, [key])
@@ -115,10 +150,10 @@ export function VisitLayer({ tl }: { tl: Timeline }) {
         const color = COLORS[d % COLORS.length]
         return (
           <Fragment key={day[0].tanggal}>
-            {day.length > 1 && <Polyline positions={day.map((p) => [p.lat, p.lng] as [number, number])} pathOptions={{ color, weight: 4, opacity: 0.75, dashArray: "8 8" }} />}
+            {!tl.publik && day.length > 1 && <Polyline positions={day.map((p) => [p.lat, p.lng] as [number, number])} pathOptions={{ color, weight: 4, opacity: 0.75, dashArray: "8 8" }} />}
             {day.map((p, i) => (
-              <Marker key={p.id} position={[p.lat, p.lng]} icon={pin(i + 1, p.id === tl.active, color)} eventHandlers={{ click: () => tl.setActive(p.id) }}>
-                <Tooltip direction="top" offset={[0, -14]}>{p.mulai} · {p.tujuan}</Tooltip>
+              <Marker key={p.id} position={[p.lat, p.lng]} icon={pin(tl.publik ? banyak(p) : i + 1, p.id === tl.active, color)} eventHandlers={{ click: () => tl.setActive(p.id) }}>
+                <Tooltip direction="top" offset={[0, -14]}>{tl.publik ? `${banyak(p)} kunjungan` : `${p.mulai} · ${p.tujuan}`}</Tooltip>
               </Marker>
             ))}
           </Fragment>
@@ -155,7 +190,7 @@ export function VisitedLayer({ features, ringkas, satelit }: { features: RegionF
 // ---------------------------------------------------------------------------
 // Panel
 // ---------------------------------------------------------------------------
-const km = (a: Kunjungan, b: Kunjungan) => {
+const km = (a: Titik, b: Titik) => {
   const r = Math.PI / 180
   const h = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lng - a.lng) * r) / 2) ** 2
   return 12742 * Math.asin(Math.sqrt(h))
@@ -182,7 +217,8 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
     if (tl.active) document.getElementById(`tl-${tl.active}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" })
   }, [tl.active])
 
-  const totalKm = v.reduce((s, p, i) => s + (i && p.tanggal === v[i - 1].tanggal ? km(v[i - 1], p) : 0), 0)
+  // titik pengunjung berada di tengah desa tanpa urutan jam, jadi jarak dan rute tidak dihitung
+  const totalKm = v.reduce((s, p, i) => s + (!tl.publik && i && p.tanggal === v[i - 1].tanggal ? km(v[i - 1], p) : 0), 0)
   const desaCount = new Set(v.map((p) => p.desa)).size
 
   return (
@@ -196,7 +232,7 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
         </div>
         {tl.days.length > 0 && (
           <div className="tl-days" role="group" aria-label="Pilih hari">
-            <button className={tl.day === "semua" ? "on" : ""} onClick={() => tl.setDay("semua")}>Semua<small>{tl.rows.length}</small></button>
+            <button className={tl.day === "semua" ? "on" : ""} onClick={() => tl.setDay("semua")}>Semua<small>{jumlahkan(tl.rows)}</small></button>
             {tl.days.map((d) => (
               <button key={d.tanggal} className={tl.day === d.tanggal ? "on" : ""} onClick={() => tl.setDay(d.tanggal)}>{short(d.tanggal)}<small>{d.n}</small></button>
             ))}
@@ -211,7 +247,7 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
       {v.length > 0 && (
         <>
           <p className="tl-summary">
-            {v.length} titik · {desaCount} desa{totalKm > 0 && ` · ${fmt(Math.round(totalKm * 10) / 10)} km`}{tl.total > tl.rows.length && ` · ${tl.rows.length} terbaru dari ${tl.total}`}
+            {tl.publik ? `${fmt(jumlahkan(v))} kunjungan` : `${v.length} titik`} · {desaCount} desa{totalKm > 0 && ` · ${fmt(Math.round(totalKm * 10) / 10)} km`}{tl.total > tl.rows.length && ` · ${tl.rows.length} terbaru dari ${tl.total}`}
             <button className="tl-play" onClick={() => (!playing && !tl.active && tl.setActive(v[0].id), setPlaying(!playing))} aria-pressed={playing}>
               {playing ? "■ Berhenti" : "▶ Putar"}
             </button>
@@ -224,18 +260,18 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
               const gap = same && prev.selesai ? minutes(p.mulai) - minutes(prev.selesai) : null
               return (
                 <li key={p.id}>
-                  {same && (
+                  {same && !tl.publik && (
                     <div className="tl-leg">
                       {gap !== null && gap > 0 ? `perjalanan ${dur(gap)} · ` : ""}{fmt(Math.round(km(prev, p) * 10) / 10)} km
                     </div>
                   )}
                   {!same && tl.day === "semua" && <div className="tl-date">{short(p.tanggal)}</div>}
                   <button id={`tl-${p.id}`} className={`tl-stop ${p.id === tl.active ? "active" : ""}`} onClick={() => tl.setActive(p.id)}>
-                    <span className="tl-num">{same ? v.slice(0, i + 1).filter((x) => x.tanggal === p.tanggal).length : 1}</span>
+                    <span className="tl-num">{tl.publik ? banyak(p) : same ? v.slice(0, i + 1).filter((x) => x.tanggal === p.tanggal).length : 1}</span>
                     <span className="tl-body">
                       <strong>{d?.name ?? p.desa}{d && <small>, Kec. {d.kecName}</small>}</strong>
                       <small>
-                        {p.mulai}{p.selesai && `–${p.selesai} (${dur(minutes(p.selesai) - minutes(p.mulai))})`} · {p.tujuan}
+                        {tl.publik ? `${banyak(p)} kunjungan` : <>{p.mulai}{p.selesai && `–${p.selesai} (${dur(minutes(p.selesai) - minutes(p.mulai))})`} · {p.tujuan}</>}
                       </small>
                       {p.kontak && <small>kontak {p.kontak.nama}</small>}
                     </span>

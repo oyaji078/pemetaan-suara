@@ -492,7 +492,7 @@
 
 /* Login: motif tenun geometris, searah dengan referensi pengguna. */
 .ad-login { width: 100%; min-height: 100svh; box-sizing: border-box; grid-template-columns: minmax(0, 520px) minmax(360px, 460px); justify-content: center; justify-items: stretch; align-items: center; gap: clamp(44px, 6vw, 112px); padding: clamp(32px, 5vw, 88px); background: #082c37; position: relative; overflow: hidden; }
-.ad-login::before { content: ""; position: absolute; inset: 0; opacity: .18; background-image: url('/images/batik-jejak-suara.webp'); background-size: 270px 270px; background-repeat: repeat; background-position: center; mix-blend-mode: luminosity; }
+.ad-login::before { content: ""; position: absolute; inset: 0; background: rgba(255,255,255,.09); mask: url('/images/pola-lengkung.svg') 0 0 / 120px 120px; pointer-events: none; }
 .ad-login-story { position: relative; z-index: 1; color: white; display: flex; flex-direction: column; gap: 14px; width: 100%; max-width: 490px; min-width: 0; }
 .ad-login-logo { width: 64px; height: 64px; display: grid; place-items: center; border-radius: 20px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); backdrop-filter: blur(10px); }
 .ad-login-story p { margin: 18px 0 0; color: #72d9cc; font-size: 11px; font-weight: 800; letter-spacing: .18em; }
@@ -533,7 +533,7 @@
   .ad-login-story h2 { font-size: clamp(28px,5vw,40px); letter-spacing: -1.5px; }
   .ad-login-story > span:last-child { grid-column: 2; font-size: 14px; line-height: 1.45; }
   .ad-login .ad-card { max-width: 600px; }
-  .ad-login::before { opacity: .11; background-size: 240px 240px; }
+  .ad-login::before { background: rgba(255,255,255,.07); mask-size: 96px 96px; }
 }
 @media (max-width: 540px) {
   .ad-login { grid-template-columns: minmax(0,1fr); align-content: start; gap: 14px; padding: 18px 14px 24px; }

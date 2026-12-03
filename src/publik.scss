@@ -1,0 +1,357 @@
+// Halaman publik penerima beasiswa. Bilah atas dan jarak halaman dari styles/rangka.scss (sama dengan peta).
+@use "styles/token" as *;
+
+.pb {
+  min-height: 100dvh;
+  padding: 0 var(--tepi) var(--bawah);
+  background: $latar;
+  color: $tinta;
+  font-size: 15px;
+  line-height: 1.55;
+
+  ul, ol { list-style: none; margin: 0; padding: 0; }
+  :where(button, input, summary, a):focus-visible { @include fokus; }
+  :where(button) {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid $garis-2;
+    border-radius: $sudut-kecil;
+    background: $permukaan;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  :where(button:disabled) { opacity: .45; cursor: default; }
+}
+
+// Menempel di atas; latarnya menutup celah supaya isi tidak tembus saat digulir.
+.pb-bilah {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  margin: 0 calc(-1 * var(--tepi));
+  padding: var(--atas) var(--tepi) var(--celah);
+  background: $latar;
+}
+.pb-main { display: flex; flex-direction: column; gap: var(--celah); width: 100%; max-width: 2400px; margin: 0 auto; }
+
+// ---------- Header: ± seperempat layar ----------
+.pb-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  min-height: clamp(132px, 25vh, 300px);
+  padding: clamp(10px, 2vh, 24px) clamp(14px, 2.5vw, 32px);
+  overflow: hidden;
+  border-radius: $sudut;
+  background: $hijau-tua center / cover;
+  color: #fff;
+
+  &::before { @include pola(rgba(255, 255, 255, .1), 112px); z-index: -1; }
+  &.bergambar::before { display: none; } // gambar unggahan menggantikan pola
+
+  h1 { margin: 0; font-size: clamp(19px, min(2.6vw, 4.6vh), 36px); line-height: 1.15; text-wrap: balance; }
+  p { margin: 0; color: #d3e6db; }
+}
+.pb-hero-teks { display: flex; flex-direction: column; justify-content: center; gap: clamp(4px, 1.4vh, 12px); min-width: 0; }
+.pb-hero dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 0;
+  div { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 6px; }
+  dt { font-size: 13px; color: #d3e6db; }
+  dd { margin: 0; font-size: clamp(19px, min(2.2vw, 4vh), 30px); line-height: 1.2; color: $emas; font-variant-numeric: tabular-nums; }
+}
+
+// Peta penyaring. SVG-nya melayang di dalam kotak, jadi tidak pernah mempertinggi header.
+.pb-peta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  div { position: relative; flex: 1; min-height: 0; }
+  svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  p { min-height: 20px; font-size: 12px; text-align: center; }
+  path {
+    stroke: rgba(8, 44, 30, .9);
+    stroke-width: 1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    cursor: pointer;
+    transition: fill-opacity .15s;
+    &.kosong { fill-opacity: .3; }
+    &.redup { fill-opacity: .35; }
+    &:hover { fill-opacity: 1; stroke: #fff; stroke-width: 2; }
+    &.pilih { fill-opacity: 1; stroke: #fff; stroke-width: 2.5; }
+  }
+}
+
+// ---------- Saringan: wizard tiga langkah + cari ----------
+.pb-saring { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: var(--celah); scroll-margin-top: calc(var(--atas) + var(--celah) + #{$tinggi-bilah}); }
+.pb-wizard { position: relative; min-width: 0; background: $permukaan; border: 1px solid $garis; border-radius: $sudut; }
+.pb-jalur {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  height: 100%;
+
+  li { min-width: 0; & + li { border-left: 1px solid $garis; } }
+  b { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #e6eee9; font-size: 13px; }
+  .lewat b { background: $hijau; color: #fff; }
+  i { display: grid; flex: none; margin-left: auto; color: $tinta-2; rotate: 90deg; }
+  .kini i { rotate: -90deg; }
+  small { overflow: hidden; font-size: 12px; color: $tinta-2; white-space: nowrap; text-overflow: ellipsis; }
+}
+.pb .pb-jalur button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
+  min-height: 54px;
+  padding: 6px clamp(6px, 1.2vw, 16px);
+  border: 0;
+  background: none;
+  text-align: left;
+  &::after { content: ""; position: absolute; right: 12px; bottom: 0; left: 12px; height: 2px; }
+  &:hover { background: #f5f7f6; }
+  &[aria-expanded="true"]::after { background: $hijau; }
+  &:focus-visible { outline-offset: -3px; }
+  > span { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+}
+// Melayang di atas isi: membuka pilihan tidak menggeser kartu di bawahnya.
+.pb-opsi {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: min(340px, 55dvh);
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: $permukaan;
+  border: 1px solid $garis;
+  border-radius: $sudut;
+  box-shadow: 0 12px 32px rgba(9, 48, 33, .18);
+  &[hidden] { display: none; }
+}
+.pb .pb-opsi button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  &:hover:not(:disabled) { border-color: $hijau; }
+  &[aria-pressed="true"] { background: $hijau-tua; border-color: $hijau-tua; color: #fff; }
+  b { padding: 0 8px; border-radius: 99px; background: #e6eee9; font-size: 12px; color: $tinta; font-variant-numeric: tabular-nums; }
+  i { flex: none; width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25); }
+}
+.pb-cari {
+  display: flex;
+  gap: 8px;
+  label {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 0 14px;
+    background: $permukaan;
+    border: 1px solid $garis;
+    border-radius: $sudut;
+    color: $tinta-2;
+    &:focus-within { @include fokus; }
+  }
+  input { flex: 1; align-self: stretch; min-width: 0; border: 0; background: none; font: inherit; font-size: 16px; color: $tinta; }
+}
+.pb .pb-cari { input:focus-visible { outline: none; } button { height: auto; border-color: $garis; border-radius: $sudut; white-space: nowrap; } }
+
+// ---------- Kartu penerima: 2 kolom di ponsel; 24 per halaman habis dibagi 2, 3, 4, 6, 8 ----------
+.pb-kartu {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  transition: opacity .2s;
+  &.redup { opacity: .55; }
+  li { min-width: 0; }
+  strong { line-height: 1.3; }
+  small { margin-top: auto; padding-top: 8px; font-size: 12px; color: $hijau; }
+}
+@media (min-width: 600px) { .pb .pb-kartu { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--celah); } }
+@media (min-width: 840px) { .pb .pb-kartu { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .pb .pb-kartu { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: $xl) { .pb .pb-kartu { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+
+// Sorot hanya mengubah garis tepi dan bayangan: kartu tidak berpindah tempat.
+.pb .pb-kartu button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 10px 12px;
+  overflow: hidden;
+  border-color: $garis;
+  border-radius: $sudut;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: border-color .12s, box-shadow .12s;
+  &:hover { border-color: $hijau; box-shadow: 0 4px 14px rgba(9, 48, 33, .12); }
+  &:active { background: #f5f8f6; }
+  > span:not(.pb-potret, .pb-cap, .pb-pita) { font-size: 13px; line-height: 1.35; color: $tinta-2; }
+}
+.pb-pita {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 60px;
+  background: $hijau-tua;
+  border-bottom: 4px solid $emas;
+  &::before { @include pola(rgba(255, 255, 255, .2), 56px); }
+}
+.pb-potret {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 88px;
+  height: 108px;
+  margin: 14px 0 6px;
+  overflow: hidden;
+  border: 4px solid #fff;
+  border-radius: $sudut;
+  background: #dcebe2;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .16);
+  font-size: 28px;
+  color: $hijau;
+  img { width: 100%; height: 100%; object-fit: cover; }
+}
+.pb-cap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+  i { padding: 1px 8px; border-radius: 99px; background: #e6eee9; font-size: 12px; font-style: normal; }
+}
+.pb-rangka {
+  height: 250px;
+  border-radius: $sudut;
+  background: linear-gradient(100deg, #e4ebe7 40%, #f4f7f5 50%, #e4ebe7 60%) 0 0 / 300% 100%;
+  animation: pb-kilau 1.4s linear infinite;
+}
+@keyframes pb-kilau { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+.pb-kosong { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 24px 12px; text-align: center; color: $tinta-2; p { margin: 0; } }
+.pb-halaman { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; font-variant-numeric: tabular-nums; }
+.pb-lengkap {
+  padding: 0 16px;
+  background: $permukaan;
+  border: 1px solid $garis;
+  border-radius: $sudut;
+  summary { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; &::after { content: "+"; margin-left: auto; font-size: 20px; } }
+  &[open] summary::after { content: "−"; }
+}
+.pb-angka {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  align-items: start;
+  gap: 24px;
+  padding: 6px 0 18px;
+  h3 { margin: 0 0 8px; font-size: 16px; }
+}
+.pb-batang {
+  li { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr) 4ch; align-items: center; gap: 10px; padding: 4px 0; font-size: 14px; }
+  i { display: block; min-width: 3px; height: 12px; background: $hijau; border-radius: 0 4px 4px 0; }
+  b { text-align: right; font-variant-numeric: tabular-nums; }
+}
+
+// ---------- Profil bergaya CV ----------
+.cv {
+  width: min(900px, calc(100vw - 32px));
+  max-width: none;
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: $sudut;
+  background: #fff;
+  color: $tinta;
+  &[open] { display: flex; flex-direction: column; animation: cv-muncul .18s ease-out; }
+  &::backdrop { background: rgba(6, 30, 20, .66); }
+}
+@keyframes cv-muncul { from { opacity: 0; transform: translateY(12px); } }
+// Lebar tidak berubah karena scrollbar-gutter (rangka.scss); jalurnya diwarnai seperti halaman yang diredupkan.
+html:has(.cv[open]) { overflow: hidden; background: #566760; }
+.pb .cv .cv-tutup { position: absolute; z-index: 1; top: 12px; right: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+.cv-isi { display: grid; grid-template-columns: 300px minmax(0, 1fr); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cv-samping {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 34px 22px;
+  background: $hijau-tua;
+  border-right: 6px solid $emas;
+  color: #fff;
+  text-align: center;
+  &::before { @include pola(rgba(255, 255, 255, .1), 96px); z-index: -1; }
+  .pb-potret { width: 200px; height: 248px; margin: 0 0 8px; font-size: 64px; }
+  h2 { margin: 0; font-size: 26px; line-height: 1.2; overflow-wrap: anywhere; }
+  p { margin: 0; color: #d3e6db; }
+}
+.cv-status { padding: 3px 16px; border-radius: 99px; background: $emas; font-size: 13px; color: $tinta; &.lulus { background: #cfe9ff; } }
+.cv-utama {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 34px clamp(18px, 3.5vw, 36px) 30px;
+  h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding-bottom: 8px; border-bottom: 2px solid $hijau-tua; font-size: 17px; color: $hijau-tua; }
+  section:first-child h3 { padding-right: 52px; }
+  dl { margin: 0; div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 7px 0; border-bottom: 1px dashed #c3d2c9; } }
+  dt { color: $tinta-2; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+}
+.cv-besar { margin: 0 0 4px; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
+
+@media (max-width: $lg) {
+  .pb-saring { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .cv { width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .cv-isi { display: block; flex: 1; }
+  .cv-samping { padding: 24px 18px 20px; border-right: 0; border-bottom: 6px solid $emas; .pb-potret { width: 140px; height: 172px; font-size: 44px; } }
+  .cv-utama section:first-child h3 { padding-right: 0; }
+}
+// Ponsel: judul, angka, peta bersusun; tetap sekitar seperempat layar.
+@media (max-width: 639px) {
+  .pb-hero { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto clamp(56px, 10vh, 96px); gap: 4px; min-height: 0; }
+  .pb-hero-teks { gap: 4px; > p { display: none; } }
+  .pb-hero dl { gap: 0 12px; dt { font-size: 12px; } dd { font-size: 18px; } }
+  .pb-peta p { display: none; }
+}
+// Layar pendek (ponsel mendatar): petunjuk disembunyikan supaya header tetap kecil.
+@media (max-height: 520px) {
+  .pb-hero-teks > p, .pb-peta p { display: none; }
+  .pb-hero { min-height: 0; }
+}
+@media (max-width: 540px) {
+  .pb { font-size: 14px; }
+  .pb .pb-jalur button { flex-direction: column; justify-content: center; gap: 2px; text-align: center; > span { align-items: center; max-width: 100%; } }
+  .pb-jalur { small { max-width: 100%; font-size: 11px; } b { width: 24px; height: 24px; font-size: 12px; } i { display: none; } }
+  .pb-potret { width: 76px; height: 94px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb *, .cv, .cv * { animation: none !important; transition: none !important; }
+}

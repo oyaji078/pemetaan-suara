@@ -36,7 +36,8 @@ const TOPIK: Topik[] = [
   { judul: "Laporan", isi: [
     "Pilih periode dan wilayah, lalu Cetak / simpan PDF. Laporan hanya memuat angka dan nama akun penginput." ], tampil: (u) => can(u, "laporan.lihat") },
   { judul: "Halaman beasiswa publik", isi: [
-    "Siapa pun bisa melihat jumlah penerima. Nama hanya tampil bila di formulir (tab Sekolah & beasiswa) dicentang bahwa yang bersangkutan, atau orang tua/walinya, setuju." ], tampil: (u) => can(u, "tulis") },
+    "Siapa pun bisa melihat jumlah penerima. Nama hanya tampil bila di formulir (tab Sekolah & beasiswa) dicentang bahwa yang bersangkutan, atau orang tua/walinya, setuju.",
+    "Foto, kelas, jurusan, status, periode, dan nominal butuh centang kedua, dan fitur Foto dan rincian di halaman publik harus menyala. Foto diambil dari foto profil data itu." ], tampil: (u) => can(u, "tulis") },
   { judul: "Verifikasi dua langkah", isi: [
     "Menu Akun saya: siapkan dengan aplikasi autentikator di ponsel. Sesudah aktif, masuk memerlukan kata sandi dan kode 6 angka." ] },
   { judul: "Grafik di Beranda", isi: [

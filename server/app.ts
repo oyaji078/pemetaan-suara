@@ -76,10 +76,12 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
     await next()
   })
 
-  // Hitungan pendukung sah per desa untuk warna peta: hanya untuk yang sudah masuk, hanya dalam wilayahnya, tanpa data pribadi.
+  // Hitungan relawan per desa/SLS untuk warna peta, tanpa data pribadi. Yang sudah masuk: dalam wilayahnya. Pengunjung: hanya bila fitur `publik_peta` menyala.
   app.get("/api/bootstrap", async (c) => {
     const me = await actor(c)
-    return c.json({ user: me, orang: me ? await penerima.orangPerDesa(me) : {}, fitur: me ? await fitur.status() : { halaman_publik: await fitur.aktif("halaman_publik") } })
+    const petaPublik = !me && (await fitur.aktif("publik_peta"))
+    const hitung = me || petaPublik ? await penerima.orangPerWilayah(me) : { orang: {}, sls: {} }
+    return c.json({ user: me, ...hitung, fitur: me ? await fitur.status() : { halaman_publik: await fitur.aktif("halaman_publik"), publik_peta: petaPublik } })
   })
   mountSesi(app, { svc: sesi, actor, audit })
 
@@ -89,7 +91,7 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
     return c.json({ error: "Terjadi kesalahan di server. Coba lagi." }, 500)
   })
 
-  mountPublik(app, { db, desa, fitur })
+  mountPublik(app, { db, desa, fitur, nik, actor, audit })
   mountAntreanKtp(app, { db, actor, nik, audit, fitur, mesin: mesinKtp ?? mesinTesseract(fileURLToPath(new URL("../data/tessdata", import.meta.url))) })
   mountLaporan(app, { db, desa, actor, fitur })
   mountPenerima(app, { svc: penerima, actor, audit })

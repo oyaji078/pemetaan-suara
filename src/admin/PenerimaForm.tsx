@@ -76,6 +76,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
   useEffect(() => () => Object.values(pratinjau).forEach((u) => u && URL.revokeObjectURL(u)), [pratinjau])
   const [kondisi, setKondisi] = useState<string[]>(initial?.kondisi ?? [])
   const [setuju, setSetuju] = useState(initial?.setujuPublik ?? false)
+  const [setujuProfil, setSetujuProfil] = useState(initial?.setujuProfil ?? false)
   const [setujuData, setSetujuData] = useState(!!initial?.setujuData)
   const [mirip, setMirip] = useState<{ id?: string } | null>(null)
   const [programs, setPrograms] = useState<{ id: string; nama: string; tahun: number | null; nominal: number | null }[]>([])
@@ -213,7 +214,7 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
       catatan: v.catatan, sosmed: { instagram: v.instagram, facebook: v.facebook, tiktok: v.tiktok },
       ...(v.kk.trim() ? { kk: v.kk } : {}),
       // email tersamar/kosong bagi peran tanpa hak lihat: jangan kirim balik agar tidak menghapus yang tersimpan
-      tempat: v.tempat, dusun: v.dusun, nisn: v.nisn, jurusan: v.jurusan, email: v.email, setujuPublik: setuju, setujuData,
+      tempat: v.tempat, dusun: v.dusun, nisn: v.nisn, jurusan: v.jurusan, email: v.email, setujuPublik: setuju, setujuProfil: setuju && setujuProfil, setujuData,
       nominal: v.nominal.trim() ? Number(v.nominal) : null, mulai: v.mulai, selesai: v.selesai, alasan: v.alasan, hubungan: v.hubungan, hpWali: v.hpWali, kerjaWali: v.kerjaWali,
       kondisi: kondisi as PenerimaInput["kondisi"], lat: v.lat.trim() ? Number(v.lat) : null, lng: v.lng.trim() ? Number(v.lng) : null,
       ...(abaikanMirip ? { abaikanMirip: true } : {}),
@@ -519,8 +520,12 @@ function Form({ user, jenis, all, initial, prefill, onOpen, onDone, onSimpan }: 
             </label>
           </div>
           <label className="ad-consent full">
-            <input type="checkbox" checked={setuju} onChange={(e) => setSetuju(e.target.checked)} />
+            <input type="checkbox" checked={setuju} onChange={(e) => (setSetuju(e.target.checked), e.target.checked || setSetujuProfil(false))} />
             Nama dan sekolahnya boleh tampil di halaman beasiswa publik (sudah disetujui yang bersangkutan, atau orang tua/wali bila masih anak)
+          </label>
+          <label className="ad-consent full">
+            <input type="checkbox" checked={setujuProfil} disabled={!setuju} onChange={(e) => setSetujuProfil(e.target.checked)} />
+            Foto dan rincian beasiswanya (kelas, jurusan, status, periode, nominal) juga boleh tampil di sana. Persetujuan tersendiri: centang hanya bila memang sudah ditanyakan
           </label>
         </div>
       </section>

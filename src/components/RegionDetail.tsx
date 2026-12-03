@@ -3,6 +3,7 @@ import { Icon } from "../Icon"
 import { STATUS_LABEL, fmt, levelLabel, statsFor, statusOf, type RegionFeature } from "../data"
 import type { Ringkas } from "../../shared/kunjungan.ts"
 import { sumRingkas } from "./Linimasa"
+import { useStore } from "../store"
 
 type Props = {
   path: RegionFeature[]
@@ -16,6 +17,8 @@ type Props = {
 export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
   const region = path.at(-1)?.properties
   const [open, setOpen] = useState(true)
+  const { user, ready, fitur } = useStore()
+  const tamu = ready && !user && !fitur.publik_peta // tertutup untuk pengunjung selama fiturnya mati
   useEffect(() => setOpen(true), [region?.code])
 
   if (!region) {
@@ -45,7 +48,7 @@ export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
           <strong>{region.name}</strong>
         </span>
         <span className={`level-pill ${status ?? "kosong"}`}>
-          {stat ? `${fmt(stat.total)} relawan · ${STATUS_LABEL[status!]}` : "Belum ada data"}
+          {stat ? `${fmt(stat.total)} relawan · ${STATUS_LABEL[status!]}` : tamu ? "Perlu masuk" : "Belum ada data"}
         </span>
         <i className="detail-toggle">
           <Icon name="chevron" size={18} />
@@ -66,10 +69,12 @@ export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
                 <dt>Total</dt>
                 <dd>{fmt(stat.total)}</dd>
               </div>
-              <div>
-                <dt>Desa/kel. berdata</dt>
-                <dd>{stat.count}</dd>
-              </div>
+              {region.level < 5 && (
+                <div>
+                  <dt>Desa/kel. berdata</dt>
+                  <dd>{stat.count}</dd>
+                </div>
+              )}
             </dl>
             <p className="detail-note">
               Relawan yang sudah terdata
@@ -78,9 +83,15 @@ export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
           </>
         ) : (
           <p className="detail-note">
-            {region.level === 5
-              ? "Data dicatat per desa/kelurahan, belum per SLS."
-              : "Belum ada data statistik untuk wilayah ini."}
+            {tamu ? (
+              <>
+                Jumlah relawan dan kunjungan hanya terlihat setelah <a href="#/masuk">masuk</a>.
+              </>
+            ) : region.level === 5 ? (
+              "Belum ada relawan yang tercatat di RT/dusun ini."
+            ) : (
+              "Belum ada data statistik untuk wilayah ini."
+            )}
           </p>
         )}
 
@@ -95,13 +106,16 @@ export function RegionDetail({ path, loading, ringkas, onBack }: Props) {
                 <dt>Terakhir</dt>
                 <dd>{visit.terakhir ? new Date(visit.terakhir + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "–"}</dd>
               </div>
-              <div>
-                <dt>Penerima</dt>
-                <dd>{fmt(visit.penerima)}</dd>
-              </div>
+              {user && (
+                <div>
+                  <dt>Penerima</dt>
+                  <dd>{fmt(visit.penerima)}</dd>
+                </div>
+              )}
             </dl>
             <p className="detail-note">
-              {visit.kunjungan ? "Wilayah ini sudah dikunjungi" : "Belum pernah dikunjungi"} · {fmt(visit.kontak)} kontak person
+              {visit.kunjungan ? "Wilayah ini sudah dikunjungi" : "Belum pernah dikunjungi"}
+              {user && ` · ${fmt(visit.kontak)} kontak person`}
             </p>
           </>
         )}

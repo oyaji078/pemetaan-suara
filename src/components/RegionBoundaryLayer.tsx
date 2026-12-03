@@ -6,6 +6,7 @@ import {
   GARIS,
   NEUTRAL_COLOR,
   colorFor,
+  fmt,
   statsFor,
   type RegionFeature,
 } from "../data"
@@ -49,9 +50,11 @@ export function RegionBoundaryLayer({ features, container, selectedCode, dimmed,
   )
 
   const onEachFeature = useCallback((feature: RegionFeature, layer: Layer) => {
-    const { name, level } = feature.properties
+    const { code, name, level } = feature.properties
+    const stat = statsFor(code)
+    const pendek = level === 5 ? (name.match(/^(RT|RW)\s*\d+\w*/i)?.[0] ?? name) : name
     // SLS: nama lengkap panjang & saling menimpa di peta; label cukup "RT 030", nama penuh ada di popup.
-    layer.bindTooltip(level === 5 ? (name.match(/^(RT|RW)\s*\d+\w*/i)?.[0] ?? name) : name, {
+    layer.bindTooltip(stat ? `${pendek}<br><b>${fmt(stat.total)}</b>` : pendek, {
       permanent: true,
       direction: "center",
       className: "region-label",
