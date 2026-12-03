@@ -5,6 +5,7 @@
 .kc-kepala { background: #12484f; color: #eaf6f5; padding: 22px 24px; border-radius: 4px 28px 4px 28px; }
 .ad-app .kc-kepala h1 { color: #fff; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.5px; }
 .kc-kepala p { margin: 6px 0 14px; max-width: 60ch; }
+.kc-kepala p.kc-kab { margin: 0; opacity: .8; }
 .kc-kepala b { color: #ffd66b; }
 .kc-kepala nav { display: flex; flex-wrap: wrap; gap: 8px; }
 .kc-kepala nav a { min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid rgba(255,255,255,.4); border-radius: 999px; color: #fff; font-weight: 700; text-decoration: none; }
@@ -25,6 +26,7 @@
 .ds { width: 100%; max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 .ds-kepala { background: #26336e; color: #dfe4ff; border-radius: 22px; padding: 20px 22px; }
 .ds-kepala p { margin: 0; }
+.ds-kepala p.ds-letak { margin: -8px 0 14px; }
 .ad-app .ds-kepala h1 { color: #fff; font-size: clamp(30px, 8vw, 44px); line-height: 1.05; margin: 2px 0 14px; }
 .ds-angka { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid rgba(255,255,255,.25); padding-top: 12px; }
 .ds-angka p { display: flex; flex-direction: column; font-size: 13px; }
@@ -43,6 +45,15 @@
 .ds-rt li { display: grid; grid-template-columns: 110px 1fr 4ch; gap: 10px; align-items: center; padding: 4px 0; }
 .ds-rt i { display: block; height: 14px; min-width: 3px; background: #26336e; border-radius: 0 4px 4px 0; }
 .ds-rt b { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ===== Peta wilayah di beranda koordinator ===== */
+.ad-app .pw { height: 420px; border: 1px solid var(--line-2); border-radius: 4px; z-index: 0; } /* z-index: kontrol Leaflet tidak menimpa menu */
+.ds .pw { height: 300px; border-radius: 18px; }
+.pw-nama { background: rgba(255,255,255,.9); border: 0; box-shadow: none; padding: 0 5px; font-size: 11px; line-height: 1.5; }
+.pw-nama::before { display: none; }
+.pw-daftar { margin-top: 8px; font-size: 13px; }
+.pw-daftar summary { min-height: 32px; cursor: pointer; font-weight: 700; }
+.pw-daftar ul { list-style: none; margin: 4px 0 0; padding: 0; columns: 2 180px; }
 
 /* ===== Laporan: dokumen, bukan dasbor ===== */
 .lp { display: flex; flex-direction: column; gap: 18px; width: 100%; max-width: 1100px; }

@@ -1,5 +1,5 @@
 // Data contoh untuk melihat tampilan. HANYA database *_dev / *_test.
-//   node --env-file=server/dev.env scripts/data-dummy.mjs           (isi; aman diulang)
+//   node --env-file=server/dev.env scripts/data-dummy.mjs           (isi; aman diulang; database kosong juga mendapat superadmin dan admin demo)
 //   node --env-file=server/dev.env scripts/data-dummy.mjs --hapus   (hapus semua yang dibuat skrip ini)
 // Penanda: catatan diawali "[CONTOH]", jabatan kontak berakhiran "(contoh)", akun berawalan "contoh.".
 // Semua orang di sini karangan; nomor urut NIK 9xxx.
@@ -8,6 +8,7 @@ import { hashPassword } from "../server/auth.ts"
 import { migrate, openDb } from "../server/core/db.ts"
 import { nikCrypto } from "../server/core/nikcrypto.ts"
 import { users } from "../server/core/schema.ts"
+import { seed } from "../server/seed.ts"
 import { labelPoint } from "../shared/geo.ts"
 import { FiturRepo } from "../server/modul/fitur/repo.ts"
 import { FiturService } from "../server/modul/fitur/service.ts"
@@ -60,6 +61,11 @@ const kunci = nikCrypto(nikKey)
 const fitur = new FiturService(new FiturRepo(orm))
 const penerima = new PenerimaService(new PenerimaRepo(orm, kunci), kunci, desa, fitur)
 const kunjungan = new KunjunganService(new KunjunganRepo(orm, kunci), desa)
+
+// ---- database kosong: akun demo dulu (superadmin, admin, korcam, kordes, pengamat); yang sudah berisi tidak disentuh ----
+const kosong = !(await db.all("SELECT id FROM users LIMIT 1")).length
+await seed(db, true)
+if (kosong) console.log("Akun demo dibuat: superadmin/super123, admin/admin123, kec.selong/selong123, desa.pancor/pancor123, pengamat/lihat123")
 
 // ---- akun contoh (satu per peran yang berandanya berbeda) ----
 const AKUN = [

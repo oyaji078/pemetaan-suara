@@ -6,7 +6,8 @@ import { useRingkas } from "../components/Linimasa"
 import { fmt } from "../data"
 import { can, useStore, type User } from "../store"
 import type { Penerima } from "../../shared/penerima.ts"
-import { useMyDesa, waktuRelatif } from "./shared"
+import PetaWilayah from "./PetaWilayah"
+import { unique, useMyDesa, waktuRelatif } from "./shared"
 import "./peran.css"
 
 type Stat = { total: number; perHari: { tgl: string; n: number }[]; perWilayah: { kode: string; nama: string; n: number }[] }
@@ -41,6 +42,7 @@ export default function HomeDesa({ user }: { user: User }) {
       <header className="ds-kepala">
         <p>Halo, {user.nama}</p>
         <h1>{desa.map((d) => d.name).join(" dan ")}</h1>
+        <p className="ds-letak">Kecamatan {unique(desa, "kec").map((k) => k.label).join(", ")}, {unique(desa, "kab").map((k) => k.label).join(", ")}</p>
         <div className="ds-angka">
           <p><b>{fmt(total)}</b>relawan terdata</p>
           <p><b>{minggu === undefined ? "…" : `+${fmt(minggu)}`}</b>7 hari terakhir</p>
@@ -54,6 +56,11 @@ export default function HomeDesa({ user }: { user: User }) {
       </nav>
       {!can(user, "tulis") && <p className="ad-muted">Akun Anda hanya bisa melihat.</p>}
       <p className="ds-kunjungan">{terakhir ? `Kunjungan terakhir dicatat ${tgl(terakhir)}.` : "Belum ada kunjungan yang dicatat di desa Anda."}</p>
+
+      <section>
+        <h2>Wilayah saya</h2>
+        <PetaWilayah desa={desa} sls warna={() => "#6c7bd0"} info={() => []} />
+      </section>
 
       <section>
         <h2>Terakhir ditambahkan</h2>
