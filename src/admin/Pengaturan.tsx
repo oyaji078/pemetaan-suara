@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react"
 import { api } from "../api"
 import { kompres } from "./berkas"
 import { fmt, loadDesaIndex } from "../data"
+import { MAKS_SALURAN, SALURAN, type JenisSaluran, type Saluran } from "../../shared/kontak-admin.ts"
 
 type Program = { id: string; nama: string; tahun: number | null; nominal: number | null; kuota: number | null; aktif: boolean }
 const kosong = { nama: "", tahun: "", nominal: "", kuota: "" }
@@ -70,6 +71,54 @@ function LatarBeasiswa() {
   )
 }
 
+/** Saluran pada tombol "Hubungi admin" di peta dan halaman beasiswa. */
+function KontakAdmin() {
+  const [rows, setRows] = useState<(Saluran & { key: string })[] | null>(null)
+  const [pesan, setPesan] = useState<{ galat?: boolean; teks: string } | null>(null)
+  const [sibuk, setSibuk] = useState(false)
+  const baris = (s: Saluran) => ({ ...s, key: crypto.randomUUID() })
+  useEffect(() => {
+    api<{ rows: Saluran[] }>("GET", "/api/tampilan/kontak").then(({ data }) => (data.error ? setPesan({ galat: true, teks: data.error }) : setRows(data.rows.map(baris))))
+  }, [])
+  const ubah = (key: string, isian: Partial<Saluran>) => setRows((r) => r!.map((x) => (x.key === key ? { ...x, ...isian } : x)))
+  const simpan = async (e: FormEvent) => {
+    e.preventDefault()
+    setSibuk(true)
+    const { data } = await api("PUT", "/api/tampilan/kontak", { rows: rows!.map(({ jenis, isi, label }) => ({ jenis, isi, label })) })
+    setPesan(data.error ? { galat: true, teks: data.error } : { teks: "Saluran kontak disimpan." })
+    setSibuk(false)
+  }
+  return (
+    <section className="ad-card">
+      <h2>Hubungi admin</h2>
+      <p className="ad-muted">Tampil untuk siapa saja, jadi pakai nomor atau akun layanan, bukan nomor pribadi. Tombolnya muncul di peta dan halaman beasiswa bila fitur "Tombol hubungi admin" menyala di menu Fitur.</p>
+      {rows && (
+        <form className="ad-form" onSubmit={simpan}>
+          {rows.length === 0 && <p>Belum ada saluran.</p>}
+          {rows.map((r, i) => (
+            <div className="ad-formgrid ad-saluran" key={r.key}>
+              <label>
+                Saluran
+                <select value={r.jenis} onChange={(e) => ubah(r.key, { jenis: e.target.value as JenisSaluran })}>
+                  {Object.entries(SALURAN).map(([k, v]) => <option key={k} value={k}>{v.nama}</option>)}
+                </select>
+              </label>
+              <label>Nomor, akun, atau alamat<input value={r.isi} required maxLength={200} placeholder={SALURAN[r.jenis].contoh} onChange={(e) => ubah(r.key, { isi: e.target.value })} /></label>
+              <label>Nama tombol (boleh kosong)<input value={r.label} maxLength={40} placeholder={SALURAN[r.jenis].nama} onChange={(e) => ubah(r.key, { label: e.target.value })} /></label>
+              <button type="button" className="ad-secondary" aria-label={`Hapus saluran ${i + 1}`} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}>Hapus</button>
+            </div>
+          ))}
+          <div className="ad-actions">
+            <button type="button" className="ad-secondary" disabled={rows.length >= MAKS_SALURAN} onClick={() => setRows([...rows, baris({ jenis: "wa", isi: "", label: "" })])}>Tambah saluran</button>
+            <button type="submit" className="ad-primary" disabled={sibuk}>Simpan saluran</button>
+          </div>
+        </form>
+      )}
+      {pesan && <p className={pesan.galat ? "ad-error" : "ad-info"} role="status">{pesan.teks}</p>}
+    </section>
+  )
+}
+
 /** Pengaturan global (Superadmin). Sekarang: master program beasiswa, yang dipakai sebagai pilihan di form penerima (tahun dan nominal terisi otomatis). */
 export default function Pengaturan() {
   const geo = useGeoStatus()
@@ -122,6 +171,8 @@ export default function Pengaturan() {
           </div>
         </form>
       )}
+
+      <KontakAdmin />
 
       <LatarBeasiswa />
 

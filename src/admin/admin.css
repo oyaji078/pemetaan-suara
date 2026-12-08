@@ -561,3 +561,7 @@
   .ad-app .ad-side-nav a { min-height: 32px; font-size: 13px; }
   .ad-app .ad-side-nav .ad-sep { margin: 6px 12px 2px; }
 }
+
+/* satu saluran kontak = satu baris */
+.ad-saluran { grid-template-columns: 180px minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; }
+@media (max-width: 900px) { .ad-saluran { grid-template-columns: minmax(0, 1fr); } .ad-saluran > button { justify-self: start; } }

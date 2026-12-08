@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { Suspense, lazy, useEffect, useState } from "react"
 import "./admin.css"
 import { Icon, type IconName } from "../Icon"
 import { ROLE_LABEL, can, currentUser, logout, useStore, type Role, type User } from "../store"
@@ -22,9 +22,12 @@ import PerluDiperiksa from "./PerluDiperiksa"
 import Pengaturan from "./Pengaturan"
 import { goto } from "./shared"
 
-type Page = "home" | "periksa" | "bank" | "antrean" | "laporan" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "fitur" | "penerima" | "kunjungan" | "saya"
+const PetaApp = lazy(() => import("../PetaApp"))
+
+type Page = "home" | "peta" | "periksa" | "bank" | "antrean" | "laporan" | "akun" | "log" | "orang" | "ekspor" | "bantuan" | "pengaturan" | "fitur" | "penerima" | "kunjungan" | "saya"
 type Item = { hash: string; label: string; short?: string; icon: IconName; page: Page; group: string }
 const BERANDA: Item = { hash: "#/panel", label: "Beranda", icon: "home", page: "home", group: "Ringkasan" }
+const PETA: Item = { hash: "#/panel/peta", label: "Peta", icon: "map", page: "peta", group: "Ringkasan" }
 const PENERIMA: Item = { hash: "#/panel/penerima", label: "Penerima beasiswa", short: "Beasiswa", icon: "graduation", page: "penerima", group: "Data" }
 const ORANG: Item = { hash: "#/panel/orang", label: "Relawan", icon: "users", page: "orang", group: "Data" }
 const KUNJUNGAN: Item = { hash: "#/panel/kunjungan", label: "Kunjungan", icon: "calendar", page: "kunjungan", group: "Data" }
@@ -42,11 +45,11 @@ const SAYA: Item = { hash: "#/panel/saya", label: "Akun saya", icon: "edit", pag
 
 // Empat item pertama jadi tab bawah di ponsel; sisanya masuk "Menu lain". "Akun saya" ada untuk semua peran.
 const MENU: Record<Role, Item[]> = {
-  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, PENGATURAN, FITUR, SAYA, BANTUAN],
-  admin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, SAYA, BANTUAN],
-  koor_kec: [{ ...BERANDA, label: "Kecamatan saya", short: "Kecamatan" }, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, SAYA, BANTUAN],
-  koor_desa: [{ ...BERANDA, label: "Desa saya" }, PENERIMA, ORANG, KUNJUNGAN, PERIKSA, BANK, ANTREAN, EKSPOR, SAYA, BANTUAN],
-  pengamat: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, BANK, SAYA, BANTUAN],
+  superadmin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PETA, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, PENGATURAN, FITUR, SAYA, BANTUAN],
+  admin: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PETA, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, LOG, SAYA, BANTUAN],
+  koor_kec: [{ ...BERANDA, label: "Kecamatan saya", short: "Kecamatan" }, PENERIMA, ORANG, KUNJUNGAN, PETA, PERIKSA, BANK, ANTREAN, LAPORAN, EKSPOR, AKUN, SAYA, BANTUAN],
+  koor_desa: [{ ...BERANDA, label: "Desa saya" }, PENERIMA, ORANG, KUNJUNGAN, PETA, PERIKSA, BANK, ANTREAN, EKSPOR, SAYA, BANTUAN],
+  pengamat: [BERANDA, PENERIMA, ORANG, KUNJUNGAN, PETA, BANK, SAYA, BANTUAN],
   pimpinan: [{ ...LAPORAN, hash: "#/panel" }, SAYA, BANTUAN],
 }
 const TAB = 4 // jumlah tab bawah sebelum "Menu lain" (hanya ponsel/tablet; layar lebar memakai sidebar)
@@ -117,7 +120,7 @@ export default function AdminApp({ hash }: { hash: string }) {
   const menu = MENU[user.role].filter((m) => m.page !== "bank" || store.fitur.bank_data).filter((m) => m.page !== "antrean" || (can(user, "tulis") && store.fitur.antrean_ktp)).filter((m) => m.page !== "laporan" || user.role === "pimpinan" || (can(user, "laporan.lihat") && store.fitur.laporan)).filter((m) => m.page !== "periksa" || (can(user, "tulis") && store.fitur.perlu_diperiksa)).filter((m) => m.page !== "akun" || can(user, "akun.kelola")).filter((m) => m.page !== "pengaturan" || can(user, "pengaturan")).filter((m) => m.page !== "ekspor" || can(user, "ekspor.langsung") || can(user, "ekspor.ajukan") || can(user, "ekspor.setujui")).filter((m) => m.page !== "log" || can(user, "log.lihat") || user.role === "superadmin")
   const current = menu.find((m) => hash === m.hash || (m.hash !== "#/panel" && hash.startsWith(m.hash + "/"))) ?? menu[0] // alamat yang tidak dikenal/tidak boleh → halaman awal
   const view = (page: Page, u: User) =>
-    page === "home" ? (u.role === "koor_kec" ? <HomeKecamatan user={u} /> : u.role === "koor_desa" ? <HomeDesa user={u} /> : <Home user={u} />) : page === "laporan" ? <Laporan user={u} /> : page === "antrean" ? <AntreanKtp user={u} /> : page === "bank" ? <BankData user={u} /> : page === "periksa" ? <PerluDiperiksa user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "fitur" ? <Fitur /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
+    page === "home" ? (u.role === "koor_kec" ? <HomeKecamatan user={u} /> : u.role === "koor_desa" ? <HomeDesa user={u} /> : <Home user={u} />) : page === "peta" ? <><h1 className="ad-title">Peta</h1><Suspense fallback={<p className="ad-muted">Memuat peta…</p>}><PetaApp dalamPanel /></Suspense></> : page === "laporan" ? <Laporan user={u} /> : page === "antrean" ? <AntreanKtp user={u} /> : page === "bank" ? <BankData user={u} /> : page === "periksa" ? <PerluDiperiksa user={u} /> : page === "akun" ? <Akun user={u} /> : page === "log" ? <Log user={u} /> : page === "saya" ? <AkunSaya user={u} /> : page === "pengaturan" ? <Pengaturan /> : page === "fitur" ? <Fitur /> : page === "ekspor" ? <Ekspor user={u} /> : page === "bantuan" ? <Bantuan user={u} /> : page === "penerima" ? <Penerima user={u} /> : page === "kunjungan" ? <Kunjungan user={u} /> : <Penerima user={u} jenis="pendukung" />
   const tabs = menu.length > TAB + 1 ? menu.slice(0, TAB) : menu
   const sisaMenu = menu.slice(tabs.length)
   const lainAktif = sisaMenu.includes(current)
@@ -151,7 +154,7 @@ export default function AdminApp({ hash }: { hash: string }) {
           <strong>{user.nama}</strong>
           <span className={`ad-role ad-role-${user.role}`}>{ROLE_LABEL[user.role]}</span>
           <div className="ad-sidebtns">
-            <a href="#/"><Icon name="map" size={16} /> Peta</a>
+            <a href="#/" title="Halaman depan"><Icon name="home" size={16} /> Situs</a>
             <button onClick={keluar}><Icon name="logout" size={16} /> Keluar</button>
           </div>
         </div>

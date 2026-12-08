@@ -30,6 +30,7 @@ export const AKSI_LABEL: Record<string, string> = {
   "pengaturan.program": "Mengubah master program",
   "fitur.ubah": "Menyalakan/mematikan fitur",
   "tampilan.latar": "Mengganti gambar latar halaman beasiswa",
+  "tampilan.kontak": "Mengubah saluran hubungi admin",
   "impor.jalan": "Mengimpor data",
   "kunjungan.buat": "Mencatat kunjungan",
   "kunjungan.ubah": "Mengubah kunjungan",

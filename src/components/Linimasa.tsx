@@ -58,6 +58,10 @@ export function sumRingkas(m: Map<string, Ringkas>, code: string) {
   return t
 }
 
+/** Warna titik = berapa kali desanya dikunjungi dalam rentang tanggal: merah, kuning, hijau. */
+const KALI = ["1 kali", "2 kali", "3 kali atau lebih"]
+const kelasKali = (n: number) => `k${Math.min(n, 3)}`
+
 export function useTimeline(enabled: boolean, publik = false) {
   const [dari, setDari] = useState("2020-01-01") // bawaan: semua yang pernah tercatat (batas terawal di server)
   const [sampai, setSampai] = useState(todayLocal)
@@ -106,18 +110,24 @@ export function useTimeline(enabled: boolean, publik = false) {
   }, [rows])
   const selected = day === "semua" || days.some((d) => d.tanggal === day) ? day : "semua"
   const visible = useMemo(() => rows.filter((r) => selected === "semua" || r.tanggal === selected), [rows, selected])
-  return { publik, dari, setDari, sampai, setSampai, rows, total, loading, error, days, day: selected, setDay, visible, active, setActive }
+  // shortcut: yang sudah masuk dihitung dari 500 kunjungan terbaru, hitung di server bila lebih
+  const kali = useMemo(() => rows.reduce((m, r) => m.set(r.desa, (m.get(r.desa) ?? 0) + banyak(r)), new Map<string, number>()), [rows])
+  return { publik, kali, dari, setDari, sampai, setSampai, rows, total, loading, error, days, day: selected, setDay, visible, active, setActive }
 }
 export type Timeline = ReturnType<typeof useTimeline>
 
 // ---------------------------------------------------------------------------
 // Lapisan peta
 // ---------------------------------------------------------------------------
-const COLORS = ["#0b7285", "#c2410c", "#6d28d9", "#15803d", "#be185d", "#a16207"]
-const pin = (n: number, active: boolean, color: string) =>
-  L.divIcon({ className: "tl-pin-wrap", html: `<span class="tl-pin ${active ? "active" : ""}" style="--c:${color}">${n}</span>`, iconSize: [30, 30], iconAnchor: [15, 15] })
+const pin = (kali: number, active: boolean) =>
+  L.divIcon({
+    className: "tl-pin-wrap",
+    html: `<span class="tl-pin ${kelasKali(kali)} ${active ? "active" : ""}"><svg viewBox="0 0 32 42" aria-hidden="true"><path d="M16 1.5C8 1.5 1.5 8 1.5 16 1.5 26.5 16 40.5 16 40.5S30.5 26.5 30.5 16C30.5 8 24 1.5 16 1.5Z"/></svg><b>${kali}</b></span>`,
+    iconSize: [32, 42],
+    iconAnchor: [16, 41],
+  })
 
-/** Rute dan penanda bernomor (di dalam MapContainer). */
+/** Rute dan penanda lokasi (di dalam MapContainer). */
 export function VisitLayer({ tl }: { tl: Timeline }) {
   const map = useMap()
   const pts = tl.visible
@@ -146,19 +156,20 @@ export function VisitLayer({ tl }: { tl: Timeline }) {
 
   return (
     <>
-      {byDay.map((day, d) => {
-        const color = COLORS[d % COLORS.length]
-        return (
-          <Fragment key={day[0].tanggal}>
-            {!tl.publik && day.length > 1 && <Polyline positions={day.map((p) => [p.lat, p.lng] as [number, number])} pathOptions={{ color, weight: 4, opacity: 0.75, dashArray: "8 8" }} />}
-            {day.map((p, i) => (
-              <Marker key={p.id} position={[p.lat, p.lng]} icon={pin(tl.publik ? banyak(p) : i + 1, p.id === tl.active, color)} eventHandlers={{ click: () => tl.setActive(p.id) }}>
-                <Tooltip direction="top" offset={[0, -14]}>{tl.publik ? `${banyak(p)} kunjungan` : `${p.mulai} · ${p.tujuan}`}</Tooltip>
+      {byDay.map((day) => (
+        <Fragment key={day[0].tanggal}>
+          {/* garis rute satu warna netral: merah/kuning/hijau hanya berarti jumlah kunjungan */}
+          {!tl.publik && day.length > 1 && <Polyline positions={day.map((p) => [p.lat, p.lng] as [number, number])} pathOptions={{ color: "#33566b", weight: 4, opacity: 0.7, dashArray: "8 8" }} />}
+          {day.map((p) => {
+            const k = tl.kali.get(p.desa) ?? 1
+            return (
+              <Marker key={p.id} position={[p.lat, p.lng]} icon={pin(k, p.id === tl.active)} eventHandlers={{ click: () => tl.setActive(p.id) }}>
+                <Tooltip direction="top" offset={[0, -38]}>{tl.publik ? `Desa ini dikunjungi ${k} kali` : `${p.mulai} · ${p.tujuan} · desa dikunjungi ${k} kali`}</Tooltip>
               </Marker>
-            ))}
-          </Fragment>
-        )
-      })}
+            )
+          })}
+        </Fragment>
+      ))}
     </>
   )
 }
@@ -238,6 +249,9 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
             ))}
           </div>
         )}
+        <ul className="tl-legenda" aria-label="Arti warna dan angka titik: jumlah kunjungan ke desa">
+          {KALI.map((teks, i) => <li key={teks}><i className={kelasKali(i + 1)} />{teks}</li>)}
+        </ul>
       </header>
 
       {tl.error && <p className="ad-error" role="alert">{tl.error}</p>}
@@ -267,11 +281,14 @@ export function TimelinePanel({ tl, places }: { tl: Timeline; places: Map<string
                   )}
                   {!same && tl.day === "semua" && <div className="tl-date">{short(p.tanggal)}</div>}
                   <button id={`tl-${p.id}`} className={`tl-stop ${p.id === tl.active ? "active" : ""}`} onClick={() => tl.setActive(p.id)}>
-                    <span className="tl-num">{tl.publik ? banyak(p) : same ? v.slice(0, i + 1).filter((x) => x.tanggal === p.tanggal).length : 1}</span>
+                    <span className={`tl-num ${kelasKali(tl.kali.get(p.desa) ?? 1)}`}>{tl.kali.get(p.desa)}</span>
                     <span className="tl-body">
                       <strong>{d?.name ?? p.desa}{d && <small>, Kec. {d.kecName}</small>}</strong>
                       <small>
-                        {tl.publik ? `${banyak(p)} kunjungan` : <>{p.mulai}{p.selesai && `–${p.selesai} (${dur(minutes(p.selesai) - minutes(p.mulai))})`} · {p.tujuan}</>}
+                        {tl.publik ? `${banyak(p)} kunjungan hari itu` : <>{p.mulai}{p.selesai && `–${p.selesai} (${dur(minutes(p.selesai) - minutes(p.mulai))})`} · {p.tujuan}</>}
+                      </small>
+                      <small>
+                        desa dikunjungi {tl.kali.get(p.desa)} kali
                       </small>
                       {p.kontak && <small>kontak {p.kontak.nama}</small>}
                     </span>

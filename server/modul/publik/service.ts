@@ -2,6 +2,7 @@
 // tanpa persetujuan hanya masuk hitungan, kecuali pemilik menyalakan `publik_semua` (nama, sekolah, jenjang, program, tahun, kecamatan).
 // Foto dan rincian beasiswa tetap butuh persetujuan kedua dan fitur `publik_foto`.
 // NIK, No. KK, NISN, HP, email, alamat, desa, koordinat, tanggal lahir, wali, kondisi, dan berkas lain tidak pernah keluar.
+import { MAKS_SALURAN, SALURAN, isJenisSaluran, tautanSaluran, type Saluran } from "../../../shared/kontak-admin.ts"
 import { JENJANG } from "../../../shared/penerima.ts"
 import { can, type User } from "../../../shared/perm.ts"
 import { gagal } from "../../core/hasil.ts"
@@ -32,6 +33,32 @@ export class PublikService {
     if (!tipe?.mime.startsWith("image/")) return gagal("Hanya gambar JPG, PNG, atau WebP.")
     await this.repo.gantiLatar({ mime: tipe.mime, data, diubah: new Date().toISOString() })
     return { bytes: data.length }
+  }
+
+  /** Untuk tombol "Hubungi admin" di halaman publik: hanya nama tombol dan tautannya. */
+  async kontakPublik() {
+    return (await this.repo.kontak()).flatMap((k) => {
+      const t = tautanSaluran(k.jenis, k.isi)
+      return "url" in t ? [{ jenis: k.jenis, nama: k.label || SALURAN[k.jenis].nama, url: t.url }] : []
+    })
+  }
+  async kontak(me: User) {
+    if (!can(me, "pengaturan")) return gagal("Hanya Superadmin yang boleh mengatur saluran kontak.", 403)
+    return { rows: await this.repo.kontak() }
+  }
+  async gantiKontak(me: User, rows: unknown) {
+    if (!can(me, "pengaturan")) return gagal("Hanya Superadmin yang boleh mengatur saluran kontak.", 403)
+    if (!Array.isArray(rows) || rows.length > MAKS_SALURAN) return gagal(`Paling banyak ${MAKS_SALURAN} saluran.`)
+    const bersih: Saluran[] = []
+    for (const r of rows) {
+      const { jenis, isi, label = "" } = (r ?? {}) as Record<string, unknown>
+      if (!isJenisSaluran(jenis) || typeof isi !== "string" || typeof label !== "string" || label.trim().length > 40) return gagal("Isian saluran tidak valid (nama tombol paling panjang 40 huruf).")
+      const t = tautanSaluran(jenis, isi)
+      if ("error" in t) return gagal(t.error)
+      bersih.push({ jenis, isi: isi.trim(), label: label.trim() })
+    }
+    await this.repo.gantiKontak(bersih)
+    return { jumlah: bersih.length }
   }
 
   async beasiswa(q: Record<string, string>, denganFoto = false, semua = false) {

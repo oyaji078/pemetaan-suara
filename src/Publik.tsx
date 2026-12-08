@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { api } from "./api"
 import { Icon } from "./Icon"
+import HubungiAdmin from "./components/HubungiAdmin"
 import BilahUtama from "./components/BilahUtama"
 import { STATUS_LABEL, type Penerima } from "../shared/penerima.ts"
 import pulau from "./ntb-peta.json"
@@ -330,6 +331,7 @@ export default function Publik({ hash }: { hash: string }) {
           </details>
         )}
       </main>
+      <HubungiAdmin />
       {pilih && <Cv o={pilih} onTutup={() => setPilih(null)} />}
     </div>
   )

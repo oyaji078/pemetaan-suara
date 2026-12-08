@@ -6,9 +6,12 @@ import type { MySql2Database } from "drizzle-orm/mysql2"
 import * as skema from "../../core/schema.ts"
 import { berkas, kunjungan, penerima, tampilan } from "../../core/schema.ts"
 
+import type { Saluran } from "../../../shared/kontak-admin.ts"
+
 export type SaringPublik = { kab?: string; jenjang?: string; tahun?: number; q?: string }
 
 const LATAR = "latar_beasiswa"
+const KONTAK = "kontak_admin" // daftar saluran sebagai JSON di tabel tampilan
 
 export class PublikRepo {
   orm: MySql2Database<typeof skema>
@@ -56,6 +59,16 @@ export class PublikRepo {
     await this.orm.transaction(async (tx) => {
       await tx.delete(tampilan).where(eq(tampilan.kunci, LATAR))
       if (baru) await tx.insert(tampilan).values({ kunci: LATAR, ...baru })
+    })
+  }
+  async kontak(): Promise<Saluran[]> {
+    const r = (await this.orm.select({ data: tampilan.data }).from(tampilan).where(eq(tampilan.kunci, KONTAK)))[0]
+    return r ? JSON.parse(Buffer.from(r.data).toString("utf8")) : []
+  }
+  async gantiKontak(rows: Saluran[]) {
+    await this.orm.transaction(async (tx) => {
+      await tx.delete(tampilan).where(eq(tampilan.kunci, KONTAK))
+      await tx.insert(tampilan).values({ kunci: KONTAK, mime: "application/json", data: Buffer.from(JSON.stringify(rows)), diubah: new Date().toISOString() })
     })
   }
   /** Hanya foto PROFIL milik penerima yang masih tampil dan menyetujui keduanya; KTP/KK/dokumen tidak pernah cocok. */

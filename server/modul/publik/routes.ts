@@ -47,6 +47,26 @@ export function mountPublik(app: Hono, { db, desa, fitur, nik, actor, audit }: {
   }
   app.put("/api/tampilan/latar", (c) => ganti(c, false))
   app.delete("/api/tampilan/latar", (c) => ganti(c, true))
+  // Hubungi admin: dibaca siapa saja bila fiturnya menyala; diatur hanya oleh yang berizin pengaturan.
+  app.get("/api/publik/kontak-admin", async (c) => {
+    if (!(await fitur.aktif("hubungi_admin"))) return c.json({ error: "Hubungi admin belum dibuka." }, 404)
+    return c.json({ rows: await svc.kontakPublik() })
+  })
+  app.get("/api/tampilan/kontak", async (c) => {
+    const me = await actor(c)
+    if (!me) return c.json({ error: "Silakan masuk lagi." }, 401)
+    const r = await svc.kontak(me)
+    return "error" in r ? c.json({ error: r.error }, r.status) : c.json(r)
+  })
+  app.put("/api/tampilan/kontak", async (c) => {
+    const me = await actor(c)
+    if (!me) return c.json({ error: "Silakan masuk lagi." }, 401)
+    if (Number(c.req.header("content-length") ?? 0) > 20_000) return c.json({ error: "Isian terlalu besar." }, 413)
+    const r = await svc.gantiKontak(me, (await c.req.json().catch(() => null))?.rows)
+    if ("error" in r) return c.json({ error: r.error }, r.status)
+    await audit(c, me, "tampilan.kontak", { jenis: "tampilan", id: "kontak_admin", wilayah: "", detail: { jumlah: r.jumlah } })
+    return c.json({ error: null })
+  })
   app.get("/api/publik/foto/:id", async (c) => {
     const f = (await adaFoto()) ? await repo.foto(c.req.param("id")) : undefined
     if (!f) return c.json({ error: "Foto tidak ditemukan." }, 404)

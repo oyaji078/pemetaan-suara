@@ -81,7 +81,7 @@ export function createApp(db: Db, { nikKey, geoIndexPath = new URL("../public/ge
     const me = await actor(c)
     const petaPublik = !me && (await fitur.aktif("publik_peta"))
     const hitung = me || petaPublik ? await penerima.orangPerWilayah(me) : { orang: {}, sls: {} }
-    return c.json({ user: me, ...hitung, fitur: me ? await fitur.status() : { halaman_publik: await fitur.aktif("halaman_publik"), publik_peta: petaPublik } })
+    return c.json({ user: me, ...hitung, fitur: me ? await fitur.status() : { halaman_publik: await fitur.aktif("halaman_publik"), publik_peta: petaPublik, hubungi_admin: await fitur.aktif("hubungi_admin") } })
   })
   mountSesi(app, { svc: sesi, actor, audit })
 

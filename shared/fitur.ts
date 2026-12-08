@@ -11,6 +11,7 @@ export const FITUR = [
   { kode: "perlu_diperiksa", nama: "Perlu diperiksa", ket: "Menu berisi data yang mungkin ganda (nama dan tanggal lahir sama) serta jumlah data yang belum lengkap.", bawaan: false },
   { kode: "publik_semua", nama: "Semua penerima beasiswa tampil", ket: "Halaman publik menampilkan nama, sekolah, jenjang, program, tahun, dan kecamatan semua penerima aktif/lulus tanpa menunggu persetujuan. Foto dan rincian tetap butuh persetujuan.", bawaan: false },
   { kode: "publik_peta", nama: "Relawan dan kunjungan di peta pengunjung", ket: "Siapa pun, tanpa masuk, melihat jumlah relawan per desa dan RT beserta warnanya, serta tanggal dan desa yang dikunjungi. Tanpa nama, kontak, catatan, atau titik lokasi.", bawaan: false },
+  { kode: "hubungi_admin", nama: "Tombol hubungi admin", ket: "Tombol pesan melayang di peta dan halaman beasiswa berisi saluran kontak (WhatsApp, Instagram, dll.) yang diisi di Master data.", bawaan: false },
 ] as const
 export type KodeFitur = (typeof FITUR)[number]["kode"]
 export type StatusFitur = Record<KodeFitur, boolean>

@@ -951,15 +951,15 @@ assert.equal((await call("GET", `/api/penerima/${bersls.id}`, koor2)).sls, slsPa
 
 // ===================== feature flag: server menolak, bukan hanya menyembunyikan =====================
 const atur = (cookie: string | undefined, kode: string, aktif: unknown) => call("PUT", `/api/fitur/${kode}`, cookie, { aktif })
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, publik_foto: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false, perlu_diperiksa: false, publik_semua: false, publik_peta: false })
-assert.deepEqual((await boot()).fitur, { halaman_publik: false, publik_peta: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: true, impor_excel: true, halaman_publik: false, publik_foto: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false, perlu_diperiksa: false, publik_semua: false, publik_peta: false, hubungi_admin: false })
+assert.deepEqual((await boot()).fitur, { halaman_publik: false, publik_peta: false, hubungi_admin: false })
 assert.equal((await atur(admin2, "scan_ktp", false)).status, 403)
 assert.equal((await call("GET", "/api/fitur", admin2)).status, 403)
 assert.equal((await atur(undefined, "scan_ktp", false)).status, 401)
 assert.equal((await atur(sa, "tidak_ada", false)).status, 404)
 assert.equal((await atur(sa, "scan_ktp", "false")).status, 400)
 assert.equal((await atur(sa, "scan_ktp", false)).error, null)
-assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, publik_foto: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false, perlu_diperiksa: false, publik_semua: false, publik_peta: false })
+assert.deepEqual((await boot(koor2)).fitur, { scan_ktp: false, impor_excel: true, halaman_publik: false, publik_foto: false, laporan: false, antrean_ktp: false, bank_data: false, hapus_otomatis: false, perlu_diperiksa: false, publik_semua: false, publik_peta: false, hubungi_admin: false })
 assert.equal((await call("POST", "/api/penerima", koor2, form({ nik: "5203071708970102", nama: "Dari Scan", sumber: "scan" }))).status, 403)
 const lewatImpor = await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970102", nama: "Dari Scan", desa: PANCOR, sumber: "scan" }] })
 assert.equal(lewatImpor.hasil[0].ok, false)
@@ -974,7 +974,7 @@ assert.equal((await call("POST", "/api/impor/format", koor2, { nama: "x", mappin
 assert.equal((await atur(sa, "impor_excel", true)).error, null)
 assert.equal((await call("POST", "/api/penerima/import", koor2, { rows: [{ nik: "5203071708970104", nama: "Dari Excel", desa: PANCOR }] })).hasil[0].ok, true)
 const daftarFitur = (await call("GET", "/api/fitur", sa)).rows
-assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["publik_foto", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false], ["hapus_otomatis", false, false], ["perlu_diperiksa", false, false], ["publik_semua", false, false], ["publik_peta", false, false]])
+assert.deepEqual(daftarFitur.map((r: any) => [r.kode, r.aktif, r.oleh !== ""]), [["scan_ktp", true, true], ["impor_excel", true, true], ["halaman_publik", false, false], ["publik_foto", false, false], ["laporan", false, false], ["antrean_ktp", false, false], ["bank_data", false, false], ["hapus_otomatis", false, false], ["perlu_diperiksa", false, false], ["publik_semua", false, false], ["publik_peta", false, false], ["hubungi_admin", false, false]])
 
 // ===================== halaman beasiswa publik =====================
 assert.equal((await call("GET", "/api/publik/beasiswa")).status, 404) // bawaan mati
@@ -1078,6 +1078,26 @@ for (const r of kunjunganTamu.rows) assert.deepEqual(Object.keys(r), ["tanggal",
 assert.equal((await call("GET", "/api/kunjungan")).status, 401) // rincian kunjungan tetap tertutup
 assert.equal((await atur(sa, "publik_peta", false)).error, null)
 assert.ok((await call("GET", "/api/log?aksi=fitur.ubah", sa)).rows.length >= 4)
+
+// ===================== hubungi admin: mati secara bawaan, diatur Superadmin =====================
+const aturKontak = (cookie: string | undefined, rows: unknown) => call("PUT", "/api/tampilan/kontak", cookie, { rows })
+const wa = { jenis: "wa", isi: "0812-3456-7890", label: "" }
+assert.equal((await call("GET", "/api/publik/kontak-admin")).status, 404)
+assert.equal((await aturKontak(undefined, [wa])).status, 401)
+assert.equal((await aturKontak(koor2, [wa])).status, 403)
+assert.equal((await call("GET", "/api/tampilan/kontak", koor2)).status, 403)
+for (const salah of [[{ jenis: "tautan", isi: "javascript:alert(1)" }], [{ jenis: "lain", isi: "x" }], Array(9).fill(wa), "bukan daftar"])
+  assert.equal((await aturKontak(sa, salah)).status, 400)
+assert.equal((await aturKontak(sa, [wa, { jenis: "instagram", isi: "@jejaksuara", label: "IG resmi" }])).error, null)
+assert.equal((await call("GET", "/api/tampilan/kontak", sa)).rows.length, 2)
+assert.equal((await atur(sa, "hubungi_admin", true)).error, null)
+assert.deepEqual((await call("GET", "/api/publik/kontak-admin")).rows, [
+  { jenis: "wa", nama: "WhatsApp", url: "https://wa.me/6281234567890" },
+  { jenis: "instagram", nama: "IG resmi", url: "https://www.instagram.com/jejaksuara" },
+])
+assert.equal((await aturKontak(sa, [])).error, null)
+assert.deepEqual((await call("GET", "/api/publik/kontak-admin")).rows, [])
+assert.equal((await atur(sa, "hubungi_admin", false)).error, null)
 
 // ===================== laporan dan peran pimpinan =====================
 const pim = await call("POST", "/api/akun", sa, { role: "pimpinan", nama: "Bupati Uji", scope: ["ID5203"] })

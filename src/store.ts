@@ -29,6 +29,8 @@ export const useStore = () =>
     () => state,
   )
 export const currentUser = (s: State = state) => s.user
+/** Linimasa: akun selain pimpinan (server menolaknya), atau pengunjung bila `publik_peta` menyala. */
+export const bolehLinimasa = (s: State) => (s.user ? s.user.role !== "pimpinan" : !!s.fitur.publik_peta)
 
 let last = ""
 /** Muat ulang pengguna dan hitungan dari server. Tak berubah = tak ada render ulang (peta tak berkedip). */

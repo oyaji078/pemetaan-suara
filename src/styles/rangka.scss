@@ -143,7 +143,7 @@ html:has(.ad-login) { scrollbar-gutter: auto; } // latarnya gelap penuh: jalur k
   .brand { font-size: 18px; }
   .login-link { min-height: 44px; }
 }
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .brand { gap: 0; }
   .brand > span:last-child { display: none; }
   .tab-utama {
@@ -154,12 +154,97 @@ html:has(.ad-login) { scrollbar-gutter: auto; } // latarnya gelap penuh: jalur k
   }
   .login-link { padding: 0 12px; }
 }
-@media (max-width: 400px) {
+@media (max-width: 480px) {
   .tab-utama { svg { display: none; } a { font-size: 12px; } }
   .login-link { padding: 0 8px; font-size: 12px; svg { display: none; } }
 }
+@media (max-width: 360px) {
+  // layar paling sempit: tiga menu dan tombol Masuk harus muat; "Sebaran" sudah menuju beranda
+  .topbar { gap: 2px; > .brand { display: none; } }
+  .tab-utama { gap: 0; a { padding: 0 5px; &::after { right: 5px; left: 5px; } } }
+  .mobile-menu { width: 40px; }
+}
+@media (max-width: 400px) {
+  .view-switch button { padding: 0 8px; svg { display: none; } }
+}
 @media (prefers-reduced-motion: reduce) {
   .tab-utama a, .tab-utama a::before, .login-link { transition: none; }
+}
+
+// ---------- Hubungi admin ----------
+.hubungi { height: 68px; } // ruang di akhir halaman supaya tombol tidak menutupi isi terakhir
+.hubungi-tombol {
+  position: fixed;
+  z-index: 40;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: $hijau;
+  color: #fff;
+  box-shadow: 0 4px 14px rgba(16, 28, 22, .28);
+  &:hover { background: #17573a; }
+  &:focus-visible { @include fokus; }
+}
+// Di peta tombolnya menempel pada panel peta: kartu wilayah (kanan 64px) dan keterangan peta tetap terlihat.
+.hubungi-peta {
+  height: 0;
+  .hubungi-tombol { position: absolute; z-index: 12; right: 10px; bottom: 28px; }
+}
+@media (max-width: $lg) {
+  .hubungi-peta { position: relative; flex: none; }
+  .hubungi-peta .hubungi-tombol { bottom: 80px; } // di atas tombol zoom dan lembar rincian
+}
+.hubungi-menu {
+  position: fixed;
+  inset: auto 16px 76px auto;
+  width: min(260px, calc(100vw - 32px));
+  max-height: calc(100dvh - 100px);
+  margin: 0;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid $garis;
+  border-radius: $sudut;
+  background: $permukaan;
+  color: $tinta;
+  box-shadow: 0 12px 32px rgba(16, 28, 22, .22);
+  strong { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 400; }
+  p { margin: 0; font-size: 13px; color: $tinta-2; }
+  ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  a {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px;
+    border-radius: $sudut-kecil;
+    color: $tinta;
+    font-size: 14px;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    &:hover { background: #f0f3f1; }
+    &:focus-visible { @include fokus(0); }
+  }
+}
+.hubungi-ikon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: #fff;
+  background: $hijau;
+  &.wa { background: #1f8f4e; }
+  &.telepon { background: #2563eb; }
+  &.instagram { background: #c13584; }
+  &.facebook { background: #1877f2; }
+  &.tiktok { background: #111; }
+  &.telegram { background: #1c7fb0; }
+  &.email { background: #5b6670; }
 }
 
 // ---------- Rangka peta ----------
@@ -171,4 +256,13 @@ html:has(.ad-login) { scrollbar-gutter: auto; } // latarnya gelap penuh: jalur k
   .app-shell { gap: var(--celah); }
   .app-shell .intro { padding: 0; }
   .app-shell .workspace { height: auto; }
+}
+// peta di dalam panel: jarak dan latar ikut panel, tinggi mengikuti sisa layar
+.app-shell.dalam-panel { min-height: 0; padding: 0; background: none; }
+.app-shell.dalam-panel .glass { background: $permukaan; } // tema panel tembus pandang; di atas peta jadi sulit dibaca
+.app-shell.dalam-panel .intro { padding: 0 0 var(--celah); }
+.app-shell.dalam-panel .workspace { height: max(560px, calc(100dvh - 230px)); }
+@media (max-width: $lg) {
+  // halaman panel digulir: peta butuh tinggi tetap, bukan sisa layar
+  .app-shell.dalam-panel .workspace { flex: none; height: max(700px, calc(100dvh - 140px)); }
 }

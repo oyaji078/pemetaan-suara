@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import type { LatLng } from "leaflet"
 import { Icon } from "./Icon"
 import BilahUtama from "./components/BilahUtama"
+import HubungiAdmin from "./components/HubungiAdmin"
 import {
   LEVEL_NAMES,
   STATUS_LABEL, 
@@ -20,7 +21,7 @@ import { Breadcrumb, RegionSelector } from "./components/RegionSelector"
 import { TimelinePanel, VisitLayer, useRingkas, useTimeline } from "./components/Linimasa"
 import { RegionDetail } from "./components/RegionDetail"
 import { Statistics } from "./components/Statistics"
-import { currentUser, useStore } from "./store"
+import { bolehLinimasa, currentUser, useStore } from "./store"
 
 // Wilayah yang dibuka saat aplikasi dimuat (kode BPS: provinsi → kab → kecamatan).
 const START_PATH = ["ID52", "ID5203", "ID5203070"] // NTB → Lombok Timur → Selong
@@ -29,7 +30,10 @@ type Category = "semua" | Status
 const CATEGORIES: Category[] = ["semua", "prioritas", "potensial", "kuat"]
 const NO_REGIONS: RegionFeature[] = []
 
-export default function PetaApp() {
+type Tampilan = "Peta" | "Daftar" | "Linimasa"
+
+/** `dalamPanel`: dipasang di menu Peta pada panel, tanpa bilah atas dan tanpa mengubah alamat. */
+export default function PetaApp({ dalamPanel = false }: { dalamPanel?: boolean }) {
   const store = useStore()
   const user = currentUser(store)
   const rev = store.rev // berubah setiap hitungan dari server berubah → statistik dihitung ulang
@@ -39,11 +43,20 @@ export default function PetaApp() {
   const [query, setQuery] = useState("")
   const [panelOpen, setPanelOpen] = useState(false)
   const [mapFull, setMapFull] = useState(false)
-  // #/linimasa membuka peta langsung di tab Linimasa (tautan dari halaman Kunjungan).
-  const [view, setView] = useState<"Peta" | "Daftar" | "Linimasa">(() => (location.hash === "#/linimasa" ? "Linimasa" : "Peta"))
-  const lihatKunjungan = !!user && user.role !== "pimpinan" // server menolak pimpinan
-  const publik = store.ready && !user && !!store.fitur.publik_peta // pengunjung: hanya jumlah
-  const adaLinimasa = lihatKunjungan || publik
+  // #/linimasa membuka tab Linimasa; menu di bilah atas dan tab di peta saling mengikuti.
+  const [view, setView] = useState<Tampilan>(() => (location.hash === "#/linimasa" ? "Linimasa" : "Peta"))
+  const adaLinimasa = bolehLinimasa(store)
+  const publik = adaLinimasa && !user // pengunjung: hanya jumlah
+  const pilihTampilan = (v: Tampilan) => {
+    setView(v)
+    if (!dalamPanel) history.replaceState(null, "", v === "Linimasa" ? "#/linimasa" : "#/")
+  }
+  useEffect(() => {
+    if (dalamPanel) return
+    const ikut = () => setView((v) => (location.hash === "#/linimasa" ? "Linimasa" : v === "Linimasa" ? "Peta" : v))
+    addEventListener("hashchange", ikut)
+    return () => removeEventListener("hashchange", ikut)
+  }, [dalamPanel])
   const ringkas = useRingkas(adaLinimasa, publik)
   const timeline = useTimeline(adaLinimasa && view === "Linimasa", publik)
   const desaIndex = useDesaIndex()
@@ -114,12 +127,12 @@ export default function PetaApp() {
   const shownLevel = shown[0] ? LEVEL_NAMES[shown[0].properties.level].toLowerCase() : "wilayah"
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${dalamPanel ? "dalam-panel" : ""}`}>
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
 
-      <BilahUtama
-        aktif="peta"
+      {!dalamPanel && <BilahUtama
+        aktif={view === "Linimasa" ? "linimasa" : "peta"}
         awal={
           <button className="mobile-menu" onClick={() => setPanelOpen(true)} aria-label="Buka panel wilayah">
             <Icon name="menu" />
@@ -134,7 +147,7 @@ export default function PetaApp() {
             </div>
           </div>
         }
-      />
+      />}
 
       <main>
         <section className="intro">
@@ -229,14 +242,14 @@ export default function PetaApp() {
           <div className={`map-panel ${view === "Linimasa" ? "is-timeline" : ""} ${mapFull ? "map-fullscreen" : ""}`}>
             <div className="map-toolbar">
               <div className="view-switch glass">
-                <button className={view === "Peta" ? "active" : ""} onClick={() => setView("Peta")}>
-                  <Icon name="map" size={17} /> Peta
+                <button className={view === "Peta" ? "active" : ""} onClick={() => pilihTampilan("Peta")}>
+                  <Icon name="map" size={17} /> Sebaran
                 </button>
-                <button className={view === "Daftar" ? "active" : ""} onClick={() => setView("Daftar")}>
+                <button className={view === "Daftar" ? "active" : ""} onClick={() => pilihTampilan("Daftar")}>
                   <Icon name="menu" size={17} /> Daftar
                 </button>
                 {adaLinimasa && (
-                  <button className={view === "Linimasa" ? "active" : ""} onClick={() => setView("Linimasa")}>
+                  <button className={view === "Linimasa" ? "active" : ""} onClick={() => pilihTampilan("Linimasa")}>
                     <Icon name="route" size={17} /> Linimasa
                   </button>
                 )}
@@ -283,7 +296,7 @@ export default function PetaApp() {
                     key={feature.properties.code}
                     onClick={() => {
                       select(feature)
-                      setView("Peta")
+                      pilihTampilan("Peta")
                     }}
                   >
                     <span className={`row-level ${stat ? statusOf(stat.percent) : "kosong"}`}>
@@ -308,6 +321,7 @@ export default function PetaApp() {
               </div>
             )}
 
+            {!dalamPanel && <HubungiAdmin diPeta />}
             {view === "Linimasa" && <TimelinePanel tl={timeline} places={places} />}
             <RegionDetail path={path} loading={!ready} ringkas={ringkas} onBack={() => setPath(path.slice(0, -1))} />
           </div>
